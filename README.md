@@ -14,7 +14,7 @@ A change to `google-link.gs` also has to be pasted into the script project in Go
 
 ## Linking it to Google calendar
 
-In the app: More, Google calendar. The steps are on that page. `source/appsscript.json` holds the matching project settings, which limit the script to calendar events and your email address.
+In the app: More, Google calendar. The steps are on that page. `source/appsscript.json` holds the matching project settings, which limit the script to calendar events. In the script project, run `allow` to let one device in, or `newKey` to cut every device off.
 
 ## Parts by others
 

@@ -6,46 +6,51 @@
  * backup copy of the things that never go on the calendar (shifts, finger
  * writing, entries marked "Only in this app") in this script's own storage.
  *
- * To connect a device: open this script's Web app address while signed in to
- * this Google account, and press Connect this device. Or use Add another
- * device in Henever on a device that is already connected.
+ * To connect the first device: choose allow beside Run and press Run. Then, in
+ * Henever, paste this script's Web app address and press Connect within 10
+ * minutes. After that, use Add another device in Henever.
  *
- * The script makes its own key the first time it runs. The key together with
- * the Web app address works like a password, so keep them to yourself.
- * To cut off every device at once: choose newKey beside Run, and press Run.
+ * The script makes its own key and gives it only to a device you let in. The
+ * key together with the Web app address works like a password.
+ * To cut off every device at once: choose newKey beside Run and press Run.
  *
  * Needs: Services > Google Calendar API (named "Calendar").
  * Deploy as: Web app, Execute as "Me", Who has access "Anyone".
  */
-const APP = '__APP__';
 const CAL = 'primary';
 
-/** The page you see when you open the Web app address. Only the owner of this script gets the Connect button. */
-function doGet() {
-  // For a visitor who is not you, Google leaves the first address empty.
-  const visitor = Session.getActiveUser().getEmail(), owner = Session.getEffectiveUser().getEmail();
-  const mine = !!owner && visitor === owner;
-  const id = mine ? (String(ScriptApp.getService().getUrl()).match(/\/s\/([\w-]+)\//) || [])[1] : '';
-  const body = !mine ? '<p>Nothing to see here. If this is your Henever link, sign in to the Google account that owns it and open this page again.</p>'
-    : !id ? '<p>This script has no Web app address yet. Press Deploy first.</p>'
-    : '<p>This connects Henever on this device to the calendar of ' + owner.replace(/[<>&"]/g, '') + '.</p><a href="' + APP + '#k=' + id + '.' + key_() + '" target="_top" rel="noreferrer">Connect this device</a>';
-  return HtmlService.createHtmlOutput('<style>body{margin:0;min-height:90vh;display:grid;place-content:center;justify-items:center;text-align:center;padding:24px;font:18px/1.4 system-ui,sans-serif;color:#18232e}h1{font-size:30px;margin:0}p{max-width:24em}a{background:#1f4e9e;color:#fff;text-decoration:none;font-weight:600;padding:14px 26px;border-radius:12px}</style><h1>Henever</h1>' + body)
-    .setTitle('Henever link').addMetaTag('viewport', 'width=device-width, initial-scale=1');
+/** Run this, then connect in Henever within 10 minutes. One run lets one device in. */
+function allow() {
+  PropertiesService.getScriptProperties().setProperty('open', String(Date.now() + 10 * 60000));
+  console.log('Ready. Now press Connect in Henever, within 10 minutes.');
 }
 
 /** Run this to cut off every connected device. Each one then has to be connected again. */
 function newKey() {
   PropertiesService.getScriptProperties().setProperty('key', Utilities.getUuid().replace(/-/g, ''));
+  console.log('Done. Every device has to be connected again.');
 }
+
 function key_() {
   const p = PropertiesService.getScriptProperties();
   if (!p.getProperty('key')) newKey();
   return p.getProperty('key');
 }
+function letIn_() {
+  const p = PropertiesService.getScriptProperties();
+  if (Date.now() > Number(p.getProperty('open') || 0)) return { ok: false, err: 'not allowed yet' };
+  p.deleteProperty('open');
+  return { ok: true, k: key_() };
+}
+
+function doGet() {
+  return ContentService.createTextOutput('Henever link is on.');
+}
 
 function doPost(e) {
   let q;
   try { q = JSON.parse(e.postData.contents); } catch (x) { return reply({ ok: false, err: 'bad request' }); }
+  if (q && q.join) return reply(letIn_());
   if (!q || q.k !== key_()) return reply({ ok: false, err: 'wrong key' });
 
   const lock = LockService.getScriptLock();
