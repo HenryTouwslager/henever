@@ -127,7 +127,8 @@ function toGoogle(c, zone) {
     b.start = {}; b.end = {};
     b.start[use] = c.w.a; b.end[use] = c.w.b;
     if (!c.w.day) { b.start.timeZone = zone; b.end.timeZone = zone; }
-    if (c.n && c.w.day) b.transparency = 'transparent';
+    // A new entry with no time: shown as free, and no alert (Google's usual one would ring at 11:30 the night before).
+    if (c.n && c.w.day) { b.transparency = 'transparent'; b.reminders = { useDefault: false }; }
   }
   return b;
 }
