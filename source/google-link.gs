@@ -155,6 +155,7 @@ function listEvents(from, to, zone) {
       if (day) o.day = 1;
       if (ev.colorId) o.c = ev.colorId;
       if (ev.recurringEventId) o.r = 1;
+      if (ev.eventType === 'birthday') o.y = 1;
       if (ev.location) o.l = String(ev.location).slice(0, 200);
       out.push(o);
     });
@@ -199,10 +200,10 @@ function writeDoc(p, mo, doc, index) {
   for (let i = n; i < ((index[mo] && index[mo].n) || 0); i++) p.deleteProperty(mo + ':' + i);
   return n;
 }
-/** Same rule as in the app: for each shift, stroke or entry, the newest one wins. */
+/** Same rule as in the app: for each one, the newest wins. */
 function mergeDoc(a, b) {
   const out = {};
-  ['s', 'k', 'i'].forEach(function (kind) {
+  ['s', 'k', 'i', 'x'].forEach(function (kind) {   // shifts, strokes, app-only entries, hidden ones
     const x = (a && a[kind]) || {}, y = (b && b[kind]) || {}, z = {};
     Object.keys(x).forEach(function (id) { z[id] = x[id]; });
     Object.keys(y).forEach(function (id) { if (!z[id] || (y[id].m || 0) >= (z[id].m || 0)) z[id] = y[id]; });

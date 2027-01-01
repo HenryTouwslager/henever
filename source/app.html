@@ -195,6 +195,7 @@ const save = (k, v) => { try { localStorage.setItem('hv.' + k, JSON.stringify(v)
 let items = load('items', null);        // id -> entry
 let shifts = load('shifts', null);      // day -> {v:'07:30', m:when changed}
 let cfg = load('cfg', {});              // settings and the Google link
+let hide = load('hide', {});            // Google entries hidden here: id -> {v:1, m:when changed, h:month}
 let dirty = load('dirty', {});          // months whose app-only things still need backing up
 const inkBox = {};                      // month -> strokes, read when first needed
 const inkOf = mo => inkBox[mo] ??= load('ink.' + mo, {});
@@ -215,14 +216,14 @@ for (const a of seed.more || []) if ((cfg.got || 0) < a.n) {
 
 /* Every change goes through put(), inside act(), so that Undo can take it back. */
 let log = null, padDraw = null; const undos = []; const touched = new Set();
-const boxOf = (k, id) => k === 'i' ? items : k === 's' ? shifts : inkOf(id.slice(0, 7));
+const boxOf = (k, id) => k === 'i' ? items : k === 's' ? shifts : k === 'x' ? hide : inkOf(id.slice(0, 7));
 function put(k, id, v) {
   const b = boxOf(k, id), old = b[id];
   log?.push([k, id, old ? { ...old } : null]);
   if (v) b[id] = v; else delete b[id];
-  const mo = k === 'i' ? (v || old)?.h : id.slice(0, 7);
+  const mo = k === 'i' || k === 'x' ? (v || old)?.h : id.slice(0, 7);
   if (k !== 'i' || (v || old)?.p) dirty[mo] = (dirty[mo] || 0) + 1;
-  touched.add(k === 'i' ? 'items' : k === 's' ? 'shifts' : 'ink.' + mo);
+  touched.add(k === 'i' ? 'items' : k === 's' ? 'shifts' : k === 'x' ? 'hide' : 'ink.' + mo);
 }
 function act(fn) {
   log = []; fn(); const l = log; log = null;
@@ -230,7 +231,7 @@ function act(fn) {
   commit();
 }
 function commit() {
-  for (const t of touched) save(t, t === 'items' ? items : t === 'shifts' ? shifts : inkOf(t.slice(4)));
+  for (const t of touched) save(t, t === 'items' ? items : t === 'shifts' ? shifts : t === 'hide' ? hide : inkOf(t.slice(4)));
   if (touched.size) save('dirty', dirty);
   touched.clear(); fresh(); padDraw?.(); soon();
 }
@@ -336,11 +337,12 @@ function read(text, onDay) {
 
 /* ================= drawing a month ================= */
 let table = null;
+const seen_ = it => !it.del && !hide[it.id]?.v && (!it.y || cfg.bdays);
 const isSpan = it => it.f && it.f > it.d && !(it.s && it.z && gap(it.d, it.f) === 1 && it.z <= it.s);
 function byDay() {
   if (table) return table;
   const one = {}, span = [];
-  for (const it of Object.values(items)) if (!it.del) isSpan(it) ? span.push(it) : (one[it.d] ??= []).push(it);
+  for (const it of Object.values(items)) if (seen_(it)) isSpan(it) ? span.push(it) : (one[it.d] ??= []).push(it);
   for (const k in one) one[k].sort((a, b) => (a.s ? 1 : 0) - (b.s ? 1 : 0) || a.s.localeCompare(b.s) || (a.a || 0) - (b.a || 0));
   span.sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : (b.f > a.f ? 1 : b.f < a.f ? -1 : 0));
   return table = { one, span };
@@ -391,10 +393,9 @@ function paint(i) {
     h += '<div class="wk">';
     for (let c = 0; c < 7; c++) {
       const d = plus(a, c), list = one[d] || [], sh = shifts[d]?.v || '', out = +d.slice(5, 7) !== m + 1;
-      const room = Math.max(0, Math.floor((ch - 22 - used[c] * ln) / lh)), need = list.map(it => Math.min(9, linesOf(it, cw - 6.500)));
-      let sum = need.reduce((p, q) => p + q, 0), n = list.length;
-      while (sum > room && need.some(q => q > 1)) { const k = need.indexOf(Math.max(...need)); need[k]--; sum--; }
-      if (sum > room || (hid[c] && sum === room)) n = Math.min(n, Math.max(1, room - 1));
+      const room = Math.max(0, Math.floor((ch - 22 - used[c] * ln) / lh)), cap = (hid[c] || list.length > room) && room > 1 ? room - 1 : room;   // one line is kept for "+2 more"
+      const n = Math.min(list.length, cap), need = list.slice(0, n).map(it => Math.min(9, linesOf(it, cw - 6.500))); let sum = need.reduce((p, q) => p + q, 0);
+      while (sum > cap && need.some(q => q > 1)) { const k = need.indexOf(Math.max(...need)); need[k]--; sum--; }
       const left = list.length - n + hid[c], up = left && room < 2;
       h += '<button class="d' + (out ? ' out' : '') + (c % 6 ? '' : ' we') + (d === today ? ' now' : '') + '" data-d="' + d + '" aria-label="' + nice(d, 1) + (sh ? ', shift ' + sh : '') + (list.length ? ', ' + esc(list.map(label).join(', ')) : '') + '"><span class="tp"><b>' + +d.slice(8) + (d === today ? RING : '') + '</b>' + (up ? '<span class="more">+' + left + '</span>' : '') + (sh && !cfg.hide ? '<i class="' + shiftClass(sh) + '">' + esc(sh) + '</i>' : '') + '</span>';
       for (let k = 0; k < n; k++) { const it = list[k]; h += '<span class="e' + (it.x ? ' x' : '') + '" style="--c:var(--' + it.c + ');-webkit-line-clamp:' + need[k] + '">' + (it.s ? '<u>' + short(it.s) + '</u> ' : '') + esc(it.t) + '</span>'; }
@@ -556,7 +557,7 @@ function openAdd() {
 /* one day */
 function openDay(d, keep) {
   const one = byDay().one[d] || [], list = [...byDay().span.filter(it => it.d <= d && it.f >= d), ...one], sh = shifts[d]?.v || '';
-  const often = {}; for (const it of Object.values(items)) if (!it.del && it.t && !isSpan(it) && it.t.length < 22 && Math.abs(gap(it.d, d)) < 120) (often[it.t + '|' + it.s] ??= { n: 0, it }).n++;
+  const often = {}; for (const it of Object.values(items)) if (seen_(it) && !it.y && it.t && !isSpan(it) && it.t.length < 22 && Math.abs(gap(it.d, d)) < 120) (often[it.t + '|' + it.s] ??= { n: 0, it }).n++;
   const chips = Object.values(often).filter(o => o.n > 1 && !one.some(x => x.t === o.it.t)).sort((a, b) => b.n - a.n).slice(0, 5);
   present(top_(DAYS[day(d).getDay()] + ', ' + MONTHS[+d.slice(5, 7) - 1].slice(0, 3) + ' ' + +d.slice(8), '<button class="pill" data-do="write"><svg class="i" viewBox="0 0 24 24"><path d="M4 20l1.2-4.6L16.6 4a2 2 0 0 1 2.9 0l.5.5a2 2 0 0 1 0 2.9L8.6 18.8z"/></svg>Write</button>') + '<div class="in">' + addForm('Add, such as 1100 ferry') +
     (chips.length ? '<div class="chips">' + chips.map((o, i) => '<button data-do="chip" data-id="' + o.it.id + '" style="--c:var(--' + o.it.c + ')">' + esc(label(o.it)) + '</button>').join('') + '</div>' : '') +
@@ -576,7 +577,7 @@ function expand(id) {
   sheet.querySelector('.ed')?.remove(); open = id;
   const ed = document.createElement('div'); ed.className = 'ed';
   ed.innerHTML = '<input id="ed-t" value="' + esc(it.t) + '" aria-label="Entry"><div class="g2"><label>Day<input type="date" id="ed-d" value="' + it.d + '"></label><label>Until (for an arrow)<input type="date" id="ed-f" value="' + (it.f || '') + '" min="' + it.d + '"></label><label>From<input type="time" id="ed-s" value="' + it.s + '"></label><label>To<input type="time" id="ed-z" value="' + it.z + '"></label></div>' + penRow(it.c, 'pen') +
-    '<div class="acts"><button class="pill" data-do="cross" aria-pressed="' + !!it.x + '">Cross out</button><button class="pill" data-do="copy">Copy to other days</button><button class="pill" data-do="only" aria-pressed="' + !!it.p + '">Only in this app</button><button class="pill" data-do="del">Delete</button></div>' + (it.r ? '<p class="sm" style="margin:0">Repeats in Google. Changes here are for this day only.</p>' : '') + (it.err ? '<p class="sm" style="margin:0">Google said: ' + esc(it.err) + '</p>' : '');
+    '<div class="acts"><button class="pill" data-do="cross" aria-pressed="' + !!it.x + '">Cross out</button><button class="pill" data-do="copy">Copy to other days</button><button class="pill" data-do="only" aria-pressed="' + !!it.p + '">Only in this app</button><button class="pill" data-do="del">Delete</button>' + (it.e && !it.p ? '<button class="pill" data-do="hideit">Hide here</button>' : '') + '</div>' + (it.r ? '<p class="sm" style="margin:0">Repeats in Google. Changes here are for this day only.</p>' : '') + (it.err ? '<p class="sm" style="margin:0">Google said: ' + esc(it.err) + '</p>' : '');
   el.after(ed);
   ed.addEventListener('change', e => {
     const v = e.target.value.trim(), k = e.target.id.slice(3), cur = items[id]; if (!cur) return;
@@ -602,6 +603,7 @@ function dayAct(d, a, b) {
   if (a === 'cross') { act(() => edit(id, { x: it.x ? 0 : 1 })); return openDay(d, 1); }
   if (a === 'copy') { closeSheet(); return setMode('stamp', { t: it.t, s: it.s, z: it.z, c: it.c, ...(it.p ? { p: 1 } : {}) }); }
   if (a === 'only') { act(() => { const { t, d: dd, f, s, z, c, x, l } = it; drop(id); open = add({ t, d: dd, f, s, z, c, x, ...(l ? { l } : {}), ...(it.p ? {} : { p: 1, n: undefined }) }); }); return openDay(d, 1); }
+  if (a === 'hideit') { act(() => put('x', id, { v: 1, m: Date.now(), h: it.h })); open = null; openDay(d, 1); toast('Hidden here. It is still in Google.', 'Undo', () => { undo(); if (sheet.open) openDay(d, 1); }); return; }
   if (a === 'del') { act(() => drop(id)); open = null; openDay(d, 1); toast('Deleted', 'Undo', () => { undo(); if (sheet.open) openDay(d, 1); }); }
 }
 
@@ -622,6 +624,8 @@ function openMore() {
     '<button class="li" data-do="google"><span>Google calendar</span><small>' + esc(st) + '</small></button>' +
     '<button class="li" data-do="size"><span>Text size</span><small>' + ({ .9: 'Small', 1: 'Medium', 1.15: 'Large' }[cfg.size || 1]) + '</small></button>' +
     '<button class="li" data-do="hide"><span>Show shifts</span><small>' + (cfg.hide ? 'Off' : 'On') + '</small></button>' +
+    '<button class="li" data-do="bdays"><span>Show birthdays from Google</span><small>' + (cfg.bdays ? 'On' : 'Off') + '</small></button>' +
+    (Object.keys(hide).some(id => hide[id].v && items[id]) ? '<button class="li" data-do="hidden"><span>Hidden entries</span><small>' + Object.keys(hide).filter(id => hide[id].v && items[id]).length + '</small></button>' : '') +
     '<button class="li" data-do="who"><span>Whose shifts</span><small>' + esc(cfg.who || 'No name') + '</small></button>' +
     (!PREVIEW && IOS && !alone() ? '<button class="li" data-do="home"><span>Put Henever on your Home Screen</span></button>' : '') +
     (install ? '<button class="li" data-do="install"><span>Install Henever on this device</span></button>' : '') +
@@ -638,10 +642,18 @@ function moreAct(a, b) {
   if (a === 'google') openGoogle();
   if (a === 'size') { cfg.size = { .9: 1, 1: 1.15, 1.15: .9 }[cfg.size || 1]; save('cfg', cfg); fresh(); openMore(); }
   if (a === 'hide') { cfg.hide = !cfg.hide; save('cfg', cfg); fresh(); openMore(); }
+  if (a === 'bdays') { cfg.bdays = !cfg.bdays; save('cfg', cfg); fresh(); openMore(); }
+  if (a === 'hidden') openHidden();
   if (a === 'who') { present(top_('Whose shifts') + '<div class="in"><div class="add"><input id="who" value="' + esc(cfg.who || '') + '" placeholder="First name" aria-label="First name"><button class="pill go" data-do="setwho">Save</button></div></div>', x => { if (x === 'setwho') { cfg.who = $('#who').value.trim().slice(0, 20); save('cfg', cfg); openMore(); } }); }
   if (a === 'home') openHome();
   if (a === 'install') { closeSheet(); install?.prompt(); install = null; }
   if (a === 'back') openBackup();
+}
+function openHidden() {
+  const list = Object.keys(hide).filter(id => hide[id].v && items[id] && !items[id].del).map(id => items[id]).sort((a, b) => a.d < b.d ? -1 : 1);
+  present(top_('Hidden entries') + '<div class="in"><p>These are in Google calendar but not shown here. Tap one to show it again.</p>' + (list.map(it => '<button class="it" data-do="unhide" data-id="' + esc(it.id) + '" style="--c:var(--' + it.c + ')"><span style="flex:1">' + esc(it.t) + '</span><time>' + nice(it.d) + (it.f ? ' to ' + nice(it.f) : '') + ', ' + it.d.slice(0, 4) + '</time></button>').join('') || '<p class="sm">Nothing is hidden</p>') + '</div>', (a, b) => {
+    if (a === 'unhide') { const id = b.dataset.id; act(() => put('x', id, { v: 0, m: Date.now(), h: hide[id].h })); openHidden(); }
+  });
 }
 function openHome(joined) {
   present(top_('Home Screen') + '<div class="in">' + (joined ? '<p>Connected. Now give Henever its own icon.</p>' : '') + '<ol><li>Tap the Share button, the square with an arrow pointing up. If you don’t see it, tap the small button in the address bar first, then Share.</li><li>Scroll down and tap Add to Home Screen.</li><li>Leave Open as Web App on, and tap Add.</li><li>From now on, open Henever from its icon.</li></ol></div>', () => { });
@@ -659,12 +671,13 @@ function openBackup() {
   $('#bf').addEventListener('change', async e => { const f = e.target.files[0]; if (f) bring(await f.text()); });
 }
 function allInk() { const o = {}; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('hv.ink.')) o[k.slice(7)] = load('ink.' + k.slice(7), {}); } } catch { } return Object.assign(o, inkBox); }
-function backup() { return JSON.stringify({ henever: 1, items, shifts, ink: allInk(), who: cfg.who || '' }); }
+function backup() { return JSON.stringify({ henever: 1, items, shifts, hide, ink: allInk(), who: cfg.who || '' }); }
 function restore(b) {
   if (b.henever !== 1 || !b.items) throw 0;
   act(() => {
     for (const it of Object.values(b.items)) { if (typeof it?.id !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(it.d)) continue; const o = items[it.id]; if (!o || (it.m || 0) > (o.m || 0)) put('i', it.id, clean(it)); }
     for (const d in b.shifts) if (!shifts[d] || (b.shifts[d].m || 0) > (shifts[d].m || 0)) put('s', d, { v: String(b.shifts[d].v || ''), m: +b.shifts[d].m || 0 });
+    for (const id in b.hide) if (/^\d{4}-\d\d$/.test(b.hide[id]?.h) && (!hide[id] || (b.hide[id].m || 0) > (hide[id].m || 0))) put('x', id, { v: b.hide[id].v ? 1 : 0, m: +b.hide[id].m || 0, h: b.hide[id].h });
     for (const mo in b.ink) for (const id in b.ink[mo]) { const o = inkOf(mo)[id]; if (/^\d{4}-\d\d\//.test(id) && (!o || (b.ink[mo][id].m || 0) > (o.m || 0))) put('k', id, b.ink[mo][id]); }
   });
   if (b.who && !cfg.who) { cfg.who = String(b.who).slice(0, 20); save('cfg', cfg); }
@@ -830,7 +843,7 @@ function absorb(j, sent, seen, from, to) {
   for (const mo in j.pr || {}) takeDoc(mo, j.pr[mo]);
   for (const mo in seen) if (dirty[mo] === seen[mo]) delete dirty[mo];
   if (j.warn) toast('Google could not keep the backup of your drawings: ' + j.warn);
-  save('items', items); save('shifts', shifts); save('dirty', dirty); fresh();
+  save('items', items); save('shifts', shifts); save('hide', hide); save('dirty', dirty); fresh();
 }
 function fromGoogle(g, old) {
   const x = /^✗\s*/.test(g.t), it = { id: g.i, e: g.e, t: g.t.replace(/^✗\s*/, ''), m: g.u, a: old?.a || 0, h: g.a.slice(0, 7), x: x ? 1 : 0, s: '', z: '', f: '' };
@@ -838,19 +851,21 @@ function fromGoogle(g, old) {
   if (g.day) f = plus(f, -1); else { it.s = g.a.slice(11, 16); it.z = g.b.slice(11, 16); if (it.z === '00:00' && f > it.d) { f = plus(f, -1); it.z = '23:59'; } }
   if (f > it.d) it.f = f;
   it.c = old && TO[old.c] === (g.c || '') ? old.c : FROM[g.c] || 'navy';
-  if (g.r) it.r = 1; if (g.l) it.l = g.l;
+  if (g.r) it.r = 1; if (g.y) it.y = 1; if (g.l) it.l = g.l;
   return it;
 }
 function docOf(mo) {
-  const s = {}, i = {}; for (const d in shifts) if (d.startsWith(mo)) s[d] = shifts[d];
+  const s = {}, i = {}, x = {}; for (const d in shifts) if (d.startsWith(mo)) s[d] = shifts[d];
+  for (const id in hide) if (hide[id].h === mo) x[id] = hide[id];
   for (const it of Object.values(items)) if (it.p && it.h === mo) i[it.id] = it;
-  return { s, k: inkOf(mo), i };
+  return { s, k: inkOf(mo), i, x };
 }
 function takeDoc(mo, doc) {
   const newer = (a, b) => !a || (b.m || 0) > (a.m || 0);
   for (const d in doc.s || {}) if (newer(shifts[d], doc.s[d])) shifts[d] = doc.s[d];
   const k = inkOf(mo); let n = 0; for (const id in doc.k || {}) if (newer(k[id], doc.k[id])) { k[id] = doc.k[id]; n++; } if (n) save('ink.' + mo, k);
   for (const id in doc.i || {}) if (newer(items[id], doc.i[id])) items[id] = clean(doc.i[id]);
+  for (const id in doc.x || {}) if (newer(hide[id], doc.x[id])) hide[id] = doc.x[id];
 }
 
 /* connecting */
@@ -858,7 +873,7 @@ const codeOf = () => cfg.url.replace(/^.*\/s\/([^/]+)\/exec.*$/, '$1') + '.' + c
 function takeCode(c) {
   const m = String(c).trim().replace(/^.*#k=/, '').match(/^([\w-]{20,})\.([\w-]{16,})$/); if (!m) return false;
   cfg.url = 'https://script.google.com/macros/s/' + m[1] + '/exec'; cfg.key = m[2]; cfg.ps = 0; cfg.seen = []; cfg.bad = ''; cfg.last = 0; save('cfg', cfg);
-  for (const d in shifts) dirty[d.slice(0, 7)] ??= 1; for (const mo in allInk()) dirty[mo] ??= 1; for (const it of Object.values(items)) if (it.p) dirty[it.h] ??= 1; save('dirty', dirty);
+  for (const d in shifts) dirty[d.slice(0, 7)] ??= 1; for (const mo in allInk()) dirty[mo] ??= 1; for (const it of Object.values(items)) if (it.p) dirty[it.h] ??= 1; for (const id in hide) dirty[hide[id].h] ??= 1; save('dirty', dirty);
   return sync();
 }
 /* Arriving with a code in the address. An iPhone's Home Screen app starts at the address it was added from and keeps its own storage,
@@ -929,7 +944,7 @@ if (PREVIEW) {
   const hot = window.claude?.hot; hot?.snapshot?.(() => ({ at, v: $('#addt')?.value || '' }));
   hot?.ready?.(s => { if (s?.at) jump(s.at); if (s?.v) { openAdd(); $('#addt').value = s.v; preview(''); } });
 }
-window.henever = { read, items: () => items, shifts: () => shifts, ink: inkOf, sync, at: () => mk(at), cfg: () => cfg, undo, backup };
+window.henever = { read, hide: () => hide, items: () => items, shifts: () => shifts, ink: inkOf, sync, at: () => mk(at), cfg: () => cfg, undo, backup };
 }
 </script>
 </body>
