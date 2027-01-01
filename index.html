@@ -502,7 +502,7 @@ function readTime(t) {
     if (!i && !m[2] && !m[3] && !m[5] && !m[6] && !/^\s*from\s/i.test(m[0]) && m.index > 0) continue;   // "5 to 6 people" is not a time
     if (i === 4 && !m[3] && /^\s*(19|20)\d\d/.test(t) && !/^\s*\d\d(00|15|30|45)/.test(t)) continue;   // "2027 budget" is not a time
     let s = clock(m[1], m[2], m[3]); if (!s) continue;
-    let z = m[4] ? clock(m[4], m[5], m[6]) : ''; if (m[4] && !z) continue;                             // 604-9812 is a phone number
+    let z = m[4] ? clock(m[4], m[5], m[6]) : ''; if (m[4] && !z) continue;                             // 555-0199 is a phone number
     if (z && m[6] && !m[3] && s > z) { const alt = clock(m[1], m[2], 'a'); if (alt < z) s = alt; }
     if (z && !m[6] && z < s) { const alt = clock(m[4], m[5], 'p'); if (alt > s) z = alt; }
     return { s, z, sure: i < 4 && !!(m[3]), t: t.replace(m[0], ' ') };

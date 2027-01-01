@@ -1,0 +1,12 @@
+{
+  "name": "henever",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "node build.mjs" },
+  "dependencies": {
+    "@fontsource/barlow-condensed": "6.0.2",
+    "qrcode-generator": "2.0.4",
+    "sharp": "*"
+  }
+}

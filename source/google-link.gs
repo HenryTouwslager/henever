@@ -17,7 +17,7 @@
  * Needs: Services > Google Calendar API (named "Calendar").
  * Deploy as: Web app, Execute as "Me", Who has access "Anyone".
  */
-const APP = 'https://henrytouwslager.github.io/henever/';
+const APP = '__APP__';
 const CAL = 'primary';
 
 /** The page you see when you open the Web app address. Only the owner of this script gets the Connect button. */

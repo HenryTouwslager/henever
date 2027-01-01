@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Henever</title>
+<meta name="claude:search" content="Henever, a month calendar for a phone. A whole month fills the screen and you flick left or right through the months. Tap a day to add entries, tap in work shifts, draw arrows and notes with a finger. White grid with a ballpoint-blue header and orange marker.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Henever">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#1f4e9e">
+<!--SITE-HEAD-->
+<style>
+/*FONTS*/
+:root{color-scheme:light dark;
+ --paper:light-dark(#ffffff,#0f151c);--soft:light-dark(#f5f8fb,#141c25);--ink:light-dark(#18232e,#e9eef3);--num:light-dark(#41535f,#b3c0cb);--mute:light-dark(#5f6e7a,#93a0ab);--line:light-dark(#cbd4db,#2a3540);
+ --band:light-dark(#1f4e9e,#17386d);--today:light-dark(#e3f0ff,#1a2d45);--mark:light-dark(#ff5a2b,#ff7a4d);--day:light-dark(#2f6db5,#3f7bc4);--night:light-dark(#1d2f66,#5563bd);--other:light-dark(#575e64,#69737c);
+ --blue:light-dark(#2463eb,#83afff);--navy:light-dark(#0e3a8a,#bccfff);--purple:light-dark(#6a1fa0,#d0a1ff);--green:light-dark(#16733a,#79d79a);--orange:light-dark(#c8440d,#ff9f73);--red:light-dark(#bd1e1e,#ff9090);--grey:light-dark(#525e68,#b2bdc6);
+ --top:env(safe-area-inset-top,0px);--bot:env(safe-area-inset-bottom,0px);--f:"Barlow Condensed","Arial Narrow",-apple-system,sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+a{color:light-dark(#1f4e9e,#a9c8ff)}
+body{position:fixed;inset:0;height:auto;background:var(--paper);color:var(--ink);font:500 18px/1.3 var(--f);display:flex;flex-direction:column;-webkit-text-size-adjust:100%}
+button,input,textarea{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;margin:0;cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--mark);outline-offset:-3px}
+[hidden]{display:none!important}
+svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* top band */
+#head{flex:none;background:var(--band);color:#fff;padding:calc(var(--top) + 2px) max(4px,env(safe-area-inset-right,0px)) 2px max(4px,env(safe-area-inset-left,0px));display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;min-height:calc(var(--top) + 50px)}
+#head>button{height:46px;display:grid;place-items:center}
+#title{font-weight:600;font-size:33px;line-height:1.05;letter-spacing:.2px;align-items:center;justify-content:center;gap:9px;width:100%}#title:not([hidden]){display:flex}
+#title span{opacity:.82;font-weight:500}
+#sync{width:9px;height:9px;border-radius:50%;background:#86e3a6;flex:none}
+#sync.wait{background:#ffd08a}
+#hint{grid-column:1/-1;text-align:center;font-size:19px;line-height:1.2;padding:4px 14px;min-height:46px;display:grid;place-content:center}
+
+/* months */
+#flick{flex:1;min-height:0;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior:none;touch-action:pan-x pinch-zoom;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;outline:none}
+#flick::-webkit-scrollbar{display:none}
+.mo{flex:0 0 100%;height:100%;scroll-snap-align:start;scroll-snap-stop:always;position:relative;display:flex;flex-direction:column;contain:strict;background:var(--paper)}
+.mo h2{display:none;margin:0;font-size:20px;font-weight:600;padding:6px 8px 0;height:32px;flex:none}
+.dow{flex:none;height:21px;display:grid;grid-template-columns:repeat(7,1fr);font-size:14px;line-height:21px;text-align:center;color:var(--mute);background:var(--soft)}
+.wks{flex:1;min-height:0;position:relative;display:grid;grid-template-rows:repeat(var(--r),1fr)}
+.wk{display:grid;grid-template-columns:repeat(7,1fr);position:relative;border-top:1px solid var(--line);min-height:0}
+.d{border-left:1px solid var(--line);padding:1px 2px 0 3px;overflow:hidden;text-align:left;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;font-size:var(--fs);line-height:var(--lh);height:100%}
+.d:first-child{border-left:0}.d.we{background:var(--soft)}.d.now{background:var(--today)}
+.d.out .tp b{color:var(--mute);font-weight:500}.d.out>*{opacity:.5}
+.tp{display:flex;align-items:center;justify-content:space-between;height:20px;flex:none;gap:2px}
+.tp b{font-weight:600;font-size:17px;line-height:20px;color:var(--num);position:relative}
+.now .tp b{color:var(--ink)}
+.tp svg{position:absolute;left:-5px;top:-3px;width:28px;height:26px;fill:none;stroke:var(--mark);stroke-width:2.2;stroke-linecap:round;overflow:visible}
+.tp i{font-style:normal;font-weight:600;font-size:13px;line-height:17px;padding:0 4px;border-radius:5px;color:#fff;background:var(--other);white-space:nowrap;overflow:hidden}
+.tp i.a{background:var(--day)}.tp i.n{background:var(--night)}
+.e{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;color:var(--c);overflow-wrap:anywhere;-webkit-hyphens:auto;hyphens:auto;hyphenate-limit-chars:9 4 3;flex:none}
+.e u{text-decoration:none;font-weight:600}
+.e.x,.sp.x em{text-decoration:line-through;text-decoration-thickness:1.5px}
+.more{color:var(--mute);font-weight:600}.tp .more{font-size:13px;margin-right:auto;padding-left:5px}
+.sp{position:absolute;display:flex;align-items:center;height:var(--ln);color:var(--c);font-size:var(--fs);line-height:var(--ln);pointer-events:none;padding:0 3px;gap:3px}
+.sp em{font-style:normal;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}
+.sp s{flex:1 0 9px;height:0;border-top:2px solid currentColor;position:relative}
+.sp.end s::after{content:"";position:absolute;right:1px;top:-5px;width:7px;height:7px;border:solid currentColor;border-width:2px 2px 0 0;transform:rotate(45deg)}
+.ink{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:hidden}
+.ink path{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.ink path.mk,.padsvg path.mk{opacity:.72;mix-blend-mode:multiply}
+@media (prefers-color-scheme:dark){.ink path.mk{mix-blend-mode:normal}}:root[data-theme=dark] .ink path.mk{mix-blend-mode:normal}:root[data-theme=light] .ink path.mk{mix-blend-mode:multiply}
+.flash{animation:fl 1.4s ease-out}@keyframes fl{0%,45%{box-shadow:inset 0 0 0 3px var(--mark)}100%{box-shadow:inset 0 0 0 3px transparent}}
+.drawing #flick{overflow-x:hidden;touch-action:none}.drawing .ink{pointer-events:auto;touch-action:none;cursor:crosshair}
+.tapping .d:not(.out){cursor:copy}
+@media(min-width:900px){.mo{flex-basis:50%;border-right:1px solid var(--line)}.mo h2{display:block}}
+
+/* bottom bar */
+#bar,.tools{flex:none;display:flex;justify-content:space-around;align-items:stretch;border-top:1px solid var(--line);background:var(--paper);padding:0 max(6px,env(safe-area-inset-right,0px)) calc(var(--bot)*.72) max(6px,env(safe-area-inset-left,0px))}
+#bar button{flex:1 1 0;max-width:150px;height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:15px;line-height:1;color:var(--band);font-weight:600}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) #bar button{color:#a9c8ff}}:root[data-theme=dark] #bar button{color:#a9c8ff}
+#bar .big svg{width:30px;height:30px;background:var(--mark);color:#fff;border-radius:50%;padding:5px;stroke-width:2.8;margin:-3px 0}
+.tools{gap:4px;align-items:center;height:calc(58px + var(--bot)*.72)}
+.tools button{height:44px;flex:1 1 0;border-radius:10px;font-weight:600;font-size:17px;display:grid;place-items:center}
+.tools button[aria-pressed=true]{background:var(--today)}
+.go{background:var(--band)!important;color:#fff!important}
+.pens{display:flex;gap:2px;justify-content:center}
+.pens button{width:42px;height:42px;display:grid;place-items:center;border-radius:50%}
+.pens button::before{content:"";width:26px;height:26px;border-radius:50%;background:var(--c)}
+.pens button[aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--c)}
+#head .pens{grid-column:1/-1}#head .pens button::before{box-shadow:0 0 0 2px #fff}#head .pens button[aria-pressed=true]{box-shadow:inset 0 0 0 3px #fff;background:rgb(255 255 255/.25)}
+
+/* sheet */
+dialog{border:0;padding:0;margin:0 auto;color:inherit;background:var(--paper);width:min(calc(100% - 16px),560px);max-width:none;position:fixed;inset:calc(var(--top) + 8px) 0 auto;border-radius:16px;box-shadow:0 12px 48px rgb(0 0 0/.35);max-height:calc(var(--vh,100dvh) - var(--top) - 16px);overflow:auto;overscroll-behavior:contain}
+dialog::backdrop{background:rgb(8 18 34/.45)}
+.hd{position:sticky;top:0;z-index:2;background:var(--paper);display:flex;align-items:center;gap:8px;padding:10px 10px 6px 16px}
+.hd h2:focus{outline:none}.hd h2{margin:0;font-size:25px;line-height:1.1;font-weight:600;flex:1}
+.pill{height:44px;padding:0 16px;border-radius:22px;background:var(--soft);border:1px solid var(--line);font-weight:600;font-size:18px;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;color:inherit}
+.pill.go{border-color:transparent}.pill svg{width:20px;height:20px}.pill[aria-pressed=true]{background:var(--today);border-color:var(--day)}
+.in{padding:4px 16px 14px}
+.in p{margin:6px 0 10px;font-size:18px;line-height:1.35}.in p.sm{color:var(--mute);font-size:16px}
+.add{display:flex;gap:8px;margin:2px 0 8px}
+input,textarea{width:100%;height:48px;border:1.5px solid var(--line);border-radius:11px;background:var(--soft);padding:0 12px;font-size:19px;-webkit-appearance:none;appearance:none;text-align:left}
+textarea{height:96px;padding:10px 12px;font-size:16px;resize:vertical}
+input:focus,textarea:focus{outline:none;border-color:var(--day);background:var(--paper)}
+input[type=date],input[type=time]{display:block;font-size:18px}
+.pre{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 8px;font-size:19px}
+.tag{height:36px;border-radius:10px;padding:0 10px;background:var(--today);font-weight:600;font-size:17px}
+.it{display:flex;align-items:center;gap:10px;width:100%;text-align:left;min-height:46px;border-top:1px solid var(--line);font-size:20px;line-height:1.2;padding:6px 0}
+.it::before{content:"";width:13px;height:13px;border-radius:50%;background:var(--c);flex:none}
+.it time{color:var(--mute);font-size:17px;white-space:nowrap}.it.x span{text-decoration:line-through}
+.it small{display:block;color:var(--mute);font-size:16px}
+.ed{border-top:1px solid var(--line);padding:10px 0 12px;display:grid;gap:8px}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+label{font-size:16px;color:var(--mute);display:block}label input{color:var(--ink);margin-top:2px}
+.pick{position:relative;overflow:hidden;cursor:pointer}.pick input{position:absolute;inset:0;height:100%;opacity:0;cursor:pointer}.pick:focus-within{outline:3px solid var(--mark);outline-offset:2px}
+.acts{display:flex;flex-wrap:wrap;gap:8px}.acts .pill{flex:1 1 auto}
+.row{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line);padding:10px 0 4px;margin-top:4px}
+.row>span{flex:1;font-weight:600}
+.seg{display:flex;border:1px solid var(--line);border-radius:11px;overflow:hidden}
+.seg button{height:44px;padding:0 12px;font-weight:600;border-left:1px solid var(--line)}.seg button:first-child{border-left:0}
+.seg button[aria-pressed=true]{color:#fff;background:var(--other)}.seg .a[aria-pressed=true]{background:var(--day)}.seg .n[aria-pressed=true]{background:var(--night)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px}.chips button{height:38px;border:1px solid var(--line);border-radius:19px;padding:0 13px;font-size:17px;color:var(--c);font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.m12{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.m12 button{height:54px;border-radius:12px;background:var(--soft);font-size:20px;font-weight:600}.m12 .cur{background:var(--band);color:#fff}.m12 .now{box-shadow:inset 0 0 0 3px var(--mark)}
+.yr{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}.yr b{font-size:28px}.yr button{width:52px;height:46px;display:grid;place-items:center}
+.menu button.li,.menu a.li{display:flex;width:100%;min-height:50px;align-items:center;gap:12px;border-top:1px solid var(--line);font-size:20px;text-align:left;color:inherit;text-decoration:none}
+.li span{flex:1}.li small{color:var(--mute);font-size:16px}
+ol{margin:0 0 10px;padding-left:24px;font-size:18px;line-height:1.35}ol li{margin:7px 0}
+.qr{background:#fff;padding:12px;border-radius:12px;width:min(260px,70vw);margin:8px auto;display:block}
+
+/* writing pad */
+#pad{position:fixed;inset:0;z-index:30;background:light-dark(#dfe7ee,#0a0f14);display:flex;flex-direction:column}
+#pad .hd{background:none;padding-top:calc(var(--top) + 8px);position:static}
+#padbox{flex:1;min-height:0;display:grid;place-items:center;padding:4px 10px 8px}
+#padcell{position:relative;background:var(--paper);box-shadow:0 2px 14px rgb(0 0 0/.2);overflow:hidden;border-radius:4px}
+#padcell .d{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none;border:0;opacity:.42}
+#padcell .padsvg{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+.padsvg path{fill:none;stroke-linecap:round;stroke-linejoin:round}
+#pad #padpens{padding:4px 0}
+#toast{position:fixed;left:50%;bottom:calc(var(--bot) + 70px);transform:translateX(-50%);z-index:40;background:light-dark(#18232e,#e9eef3);color:light-dark(#fff,#111820);border-radius:14px;padding:10px 14px;font-size:18px;display:flex;gap:12px;align-items:center;max-width:calc(100% - 24px);width:max-content}
+#toast button{font-weight:700;text-decoration:underline;min-height:32px;padding:0 4px}
+</style>
+</head>
+<body>
+<header id="head">
+  <button id="prev" aria-label="Month before"><svg class="i" viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8"/></svg></button>
+  <button id="title"><b id="tm"></b><span id="ty"></span><i id="sync" hidden></i></button>
+  <button id="next" aria-label="Month after"><svg class="i" viewBox="0 0 24 24"><path d="M9 4l8 8-8 8"/></svg></button>
+  <div id="hint" hidden></div>
+  <div id="pens" class="pens" hidden></div>
+</header>
+<main id="flick" tabindex="0" aria-label="Months. Flick left or right."></main>
+<nav id="bar" aria-label="Tools">
+  <button data-go="today"><svg class="i" viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/><circle cx="12" cy="15" r="1.6" fill="currentColor"/></svg>Today</button>
+  <button data-go="shift"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="4"/><path d="M8 10.5v3M12 10.5v3M16 10.5v3"/></svg>Shifts</button>
+  <button data-go="add" class="big"><svg class="i" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg>Add</button>
+  <button data-go="draw"><svg class="i" viewBox="0 0 24 24"><path d="M4 20l1.2-4.6L16.6 4a2 2 0 0 1 2.9 0l.5.5a2 2 0 0 1 0 2.9L8.6 18.8z"/></svg>Draw</button>
+  <button data-go="more"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.6"/></svg>More</button>
+</nav>
+<div id="tools" class="tools" hidden></div>
+<dialog id="sheet" aria-label="Details"></dialog>
+<section id="pad" hidden aria-label="Write on a day"></section>
+<div id="toast" role="status" hidden></div>
+<!--SEED-->
+<!--GS-->
+<script>
+{
+'use strict';
+const PREVIEW = false; /*PREVIEW*/
+const VERSION = '1.0';
+
+/* ================= dates (always plain text such as 2026-11-12) ================= */
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const DAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const p2 = n => String(n).padStart(2, '0');
+const key = (y, m, d) => y + '-' + p2(m + 1) + '-' + p2(d);              // m is 0 to 11
+const day = s => { const [a, b, c] = s.split('-'); return new Date(+a, b - 1, +c, 12); };
+const str = t => key(t.getFullYear(), t.getMonth(), t.getDate());
+const plus = (s, n) => { const t = day(s); t.setDate(t.getDate() + n); return str(t); };
+const gap = (a, b) => Math.round((day(b) - day(a)) / 864e5);
+const mi = s => +s.slice(0, 4) * 12 + (+s.slice(5, 7)) - 1;              // month number, counted from year 0
+const mk = i => Math.floor(i / 12) + '-' + p2(i % 12 + 1);
+const nice = (s, long) => { const t = day(s); return (long ? DAYS[t.getDay()] : DAYS[t.getDay()].slice(0, 3)) + ', ' + (long ? MONTHS[t.getMonth()] : MONTHS[t.getMonth()].slice(0, 3)) + ' ' + t.getDate(); };
+let today = str(new Date());
+const short = t => { let [h, m] = t.split(':'); h = +h; return ((h % 12) || 12) + (m === '00' ? '' : ':' + m) + (h < 12 ? 'a' : 'p'); };
+const full = t => { let [h, m] = t.split(':'); h = +h; return ((h % 12) || 12) + ':' + m + (h < 12 ? ' AM' : ' PM'); };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const $ = s => document.querySelector(s);
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent), alone = () => navigator.standalone === true || matchMedia('(display-mode:standalone)').matches;
+let install = null; addEventListener('beforeinstallprompt', e => { e.preventDefault(); install = e; }); addEventListener('appinstalled', () => { install = null; });
+const PENS = ['navy', 'blue', 'purple', 'green', 'orange', 'red', 'grey'];
+
+/* ================= what is saved on this device ================= */
+let canSave = true;
+const load = (k, d) => { try { const v = localStorage.getItem('hv.' + k); return v ? JSON.parse(v) : d; } catch { return d; } };
+const save = (k, v) => { try { localStorage.setItem('hv.' + k, JSON.stringify(v)); } catch { if (canSave) { canSave = false; setTimeout(() => toast('This browser is not keeping your changes. Its storage is full or turned off.'), 600); } } };
+let items = load('items', null);        // id -> entry
+let shifts = load('shifts', null);      // day -> {v:'07:30', m:when changed}
+let cfg = load('cfg', {});              // settings and the Google link
+let dirty = load('dirty', {});          // months whose app-only things still need backing up
+const inkBox = {};                      // month -> strokes, read when first needed
+const inkOf = mo => inkBox[mo] ??= load('ink.' + mo, {});
+const first = items === null, seed = $('#seed') ? JSON.parse($('#seed').textContent) : {};
+if (first) {
+  items = seed.items || {}; shifts = seed.shifts || {}; Object.assign(cfg, seed.cfg || {});
+  for (const mo in seed.ink || {}) { inkBox[mo] = seed.ink[mo]; save('ink.' + mo, seed.ink[mo]); }
+  save('items', items); save('shifts', shifts); save('cfg', cfg);
+}
+shifts ||= {};
+/* Later additions to the preview: each is added once, and nothing already here is changed. */
+let news = '';
+for (const a of seed.more || []) if ((cfg.got || 0) < a.n) {
+  for (const id in a.items) items[id] ??= a.items[id];
+  for (const id in a.notes) if (items[id] && !items[id].l) items[id].l = a.notes[id];
+  cfg.got = a.n; news = a.hello; save('items', items); save('cfg', cfg);
+}
+
+/* Every change goes through put(), inside act(), so that Undo can take it back. */
+let log = null, padDraw = null; const undos = []; const touched = new Set();
+const boxOf = (k, id) => k === 'i' ? items : k === 's' ? shifts : inkOf(id.slice(0, 7));
+function put(k, id, v) {
+  const b = boxOf(k, id), old = b[id];
+  log?.push([k, id, old ? { ...old } : null]);
+  if (v) b[id] = v; else delete b[id];
+  const mo = k === 'i' ? (v || old)?.h : id.slice(0, 7);
+  if (k !== 'i' || (v || old)?.p) dirty[mo] = (dirty[mo] || 0) + 1;
+  touched.add(k === 'i' ? 'items' : k === 's' ? 'shifts' : 'ink.' + mo);
+}
+function act(fn) {
+  log = []; fn(); const l = log; log = null;
+  if (l.length) { undos.push(l); if (undos.length > 60) undos.shift(); }
+  commit();
+}
+function commit() {
+  for (const t of touched) save(t, t === 'items' ? items : t === 'shifts' ? shifts : inkOf(t.slice(4)));
+  if (touched.size) save('dirty', dirty);
+  touched.clear(); fresh(); padDraw?.(); soon();
+}
+function undo() {
+  const l = undos.pop(); if (!l) return toast('Nothing to undo');
+  const now = Date.now();
+  for (const [k, id, old] of l.reverse()) {
+    if (k === 'i') {
+      const cur = items[id];
+      if (!old) { if (cur) drop(id); }
+      else if (!cur || cur.del) put('i', id, { ...old, m: now, n: old.p ? undefined : 1, q: '' });
+      else put('i', id, { ...old, m: now, e: cur.e, n: cur.n, q: 'twc' });
+    } else put(k, id, old && !old.x ? { ...old, m: now } : k === 's' ? { v: '', m: now } : { x: 1, m: now });
+  }
+  commit();
+}
+const newId = () => 'h' + [...crypto.getRandomValues(new Uint8Array(21))].map(x => '0123456789abcdefghijklmnopqrstuv'[x & 31]).join('');
+function add(o) {
+  const id = newId(), m = Date.now();
+  put('i', id, { id, t: '', d: today, f: '', s: '', z: '', c: 'navy', a: m, m, n: 1, h: (o.d || today).slice(0, 7), ...o });
+  return id;
+}
+function edit(id, ch) {
+  const it = items[id]; if (!it) return;
+  const q = new Set(it.q || '');
+  if ('t' in ch || 'x' in ch) q.add('t');
+  if ('d' in ch || 'f' in ch || 's' in ch || 'z' in ch) q.add('w');
+  if ('c' in ch) q.add('c');
+  put('i', id, { ...it, ...ch, err: undefined, m: Date.now(), q: [...q].join('') });
+}
+function drop(id) {
+  const it = items[id]; if (!it) return;
+  if (it.p) put('i', id, { id, p: 1, del: 1, h: it.h, d: it.d, m: Date.now() });
+  else if (it.n) put('i', id, null);
+  else put('i', id, { ...it, del: 1, m: Date.now() });
+}
+
+/* ================= reading what you type or say ================= */
+const T = '(\\d{1,2})(?::?([0-5]\\d))?(?!\\d)\\s*(a\\.?m\\.?|p\\.?m\\.?|[ap](?![a-z]))?';
+function clock(h, m, ap) {
+  h = +h; m = +(m || 0); if (h > 23 || m > 59) return '';
+  if (ap) { ap = ap[0].toLowerCase(); if (ap === 'p' && h < 12) h += 12; else if (ap === 'a' && h === 12) h = 0; }
+  else if (h >= 1 && h <= 6) h += 12;            // 300 means 3 in the afternoon
+  return p2(h) + ':' + p2(m);
+}
+function readTime(t) {
+  const span = '(?:\\s*(?:-|–|to|until|till)\\s*' + T + ')?';
+  const tries = [
+    new RegExp('(?:^|\\s)(?:from\\s+)?' + T + '\\s*(?:-|–|to|until|till)\\s*' + T + '(?=\\s|$|[,.])', 'i'),
+    new RegExp('(?:^|\\s)(?:at|@|from)\\s+' + T + span + '(?=\\s|$|[,.])', 'i'),
+    new RegExp('(?:^|\\s)(\\d{1,2}):([0-5]\\d)\\s*(a\\.?m\\.?|p\\.?m\\.?|[ap](?![a-z]))?' + span + '(?=\\s|$|[,.])', 'i'),
+    new RegExp('(?:^|\\s)(\\d{1,2})()\\s*(a\\.?m\\.?|p\\.?m\\.?)' + span + '(?=\\s|$|[,.])', 'i'),
+    new RegExp('^\\s*' + T + span + '(?=\\s+\\S)', 'i')
+  ];
+  for (let i = 0; i < 5; i++) {
+    const m = t.match(tries[i]); if (!m) continue;
+    if (!i && !m[2] && !m[3] && !m[5] && !m[6] && !/^\s*from\s/i.test(m[0]) && m.index > 0) continue;   // "5 to 6 people" is not a time
+    if (i === 4 && !m[3] && /^\s*(19|20)\d\d/.test(t) && !/^\s*\d\d(00|15|30|45)/.test(t)) continue;   // "2027 budget" is not a time
+    let s = clock(m[1], m[2], m[3]); if (!s) continue;
+    let z = m[4] ? clock(m[4], m[5], m[6]) : ''; if (m[4] && !z) continue;                             // 555-0199 is a phone number
+    if (z && m[6] && !m[3] && s > z) { const alt = clock(m[1], m[2], 'a'); if (alt < z) s = alt; }
+    if (z && !m[6] && z < s) { const alt = clock(m[4], m[5], 'p'); if (alt > s) z = alt; }
+    return { s, z, sure: i < 4 && !!(m[3]), t: t.replace(m[0], ' ') };
+  }
+  const n = t.match(/(?:^|\s)(?:at\s+)?(noon|midnight)\b/i);
+  if (n) return { s: /noon/i.test(n[1]) ? '12:00' : '00:00', z: '', sure: true, t: t.replace(n[0], ' ') };
+  return { s: '', z: '', sure: true, t };
+}
+const MON = '(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?';
+const monNo = s => MONTHS.findIndex(x => x.slice(0, 3).toLowerCase() === s.slice(0, 3).toLowerCase());
+function readDate(t) {
+  const now = day(today), Y = now.getFullYear();
+  const near = (m, d, y) => {                    // a month and day without a year: the next one, or a recent one
+    if (y) return key(+y, m, d);
+    const s = key(Y, m, d); return gap(s, today) > 60 ? key(Y + 1, m, d) : gap(today, s) > 330 ? key(Y - 1, m, d) : s;
+  };
+  let m;
+  if ((m = t.match(new RegExp('\\b(?:on\\s+|from\\s+)?' + MON + '\\s+(?:the\\s+)?(\\d{1,2})(?:st|nd|rd|th)?(?!\\d|:)(?:\\s*(?:-|–|to|until|till|through)\\s*(?:' + MON + '\\s+)?(\\d{1,2})(?:st|nd|rd|th)?(?!\\d|:|\\s*[ap]\\.?m))?(?:,?\\s+(20[2-9]\\d))?', 'i'))) && +m[2] <= 31) {
+    const d = near(monNo(m[1]), +m[2], m[5]); let f = '';
+    if (m[4]) { f = key(+d.slice(0, 4), m[3] ? monNo(m[3]) : monNo(m[1]), +m[4]); if (f < d) f = key(+d.slice(0, 4) + 1, m[3] ? monNo(m[3]) : monNo(m[1]), +m[4]); }
+    return { d, f, t: t.replace(m[0], ' ') };
+  }
+  if ((m = t.match(new RegExp('\\b(?:on\\s+)?(?:the\\s+)?(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?' + MON + '\\b', 'i'))) && +m[1] <= 31) return { d: near(monNo(m[2]), +m[1]), f: '', t: t.replace(m[0], ' ') };
+  if (m = t.match(/\b(?:on\s+)?(day after tomorrow|tomorrow|today|tonight)\b/i)) return { d: plus(today, { today: 0, tonight: 0, tomorrow: 1 }[m[1].toLowerCase()] ?? 2), f: '', t: t.replace(m[0], ' ') };
+  if (m = t.match(/\b(?:on\s+)?(this\s+|next\s+)?(sunday|monday|tuesday|wednesday|thursday|friday|saturday|mon|tues?|wed|thurs?|fri)\b/i)) {
+    const w = DAYS.findIndex(x => x.slice(0, 3).toLowerCase() === m[2].slice(0, 3).toLowerCase());
+    let n = (w - now.getDay() + 7) % 7;
+    if (/next/i.test(m[1] || '')) n = w - now.getDay() + 7; else if (!n && !m[1]) n = 7;
+    return { d: plus(today, n), f: '', t: t.replace(m[0], ' ') };
+  }
+  if ((m = t.match(/\b(?:on\s+)?the\s+(\d{1,2})(?:st|nd|rd|th)\b/i)) && +m[1] <= 31) {
+    let s = key(Y, now.getMonth(), +m[1]); if (s < today) s = str(new Date(Y, now.getMonth() + 1, +m[1], 12));
+    return { d: s, f: '', t: t.replace(m[0], ' ') };
+  }
+  return { d: '', f: '', t };
+}
+function read(text, onDay) {
+  const a = onDay ? { d: onDay, f: '', t: text } : readDate(text), b = readTime(a.t);
+  let t = b.t.replace(/\s+/g, ' ').replace(/\s+([,.])/g, '$1').replace(/^[\s,.]+|[\s,]+$/g, '').replace(/\s+(on|at|from)$/i, '').replace(/^(on|at)\s+/i, '');
+  t = t.charAt(0).toUpperCase() + t.slice(1);
+  return { d: a.d || onDay || today, f: a.f, s: b.s, z: b.z, sure: b.sure, dated: !!a.d, t };
+}
+
+/* ================= drawing a month ================= */
+let table = null;
+const isSpan = it => it.f && it.f > it.d && !(it.s && it.z && gap(it.d, it.f) === 1 && it.z <= it.s);
+function byDay() {
+  if (table) return table;
+  const one = {}, span = [];
+  for (const it of Object.values(items)) if (!it.del) isSpan(it) ? span.push(it) : (one[it.d] ??= []).push(it);
+  for (const k in one) one[k].sort((a, b) => (a.s ? 1 : 0) - (b.s ? 1 : 0) || a.s.localeCompare(b.s) || (a.a || 0) - (b.a || 0));
+  span.sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : (b.f > a.f ? 1 : b.f < a.f ? -1 : 0));
+  return table = { one, span };
+}
+const pen2d = document.createElement('canvas').getContext('2d');
+function linesOf(it, w) {          // how many lines an entry needs in a day box
+  let n = 1, x = it.s ? pen2d.measureText(short(it.s)).width * 1.08 : 0; const sp = pen2d.measureText(' ').width;
+  for (const word of it.t.split(' ')) {
+    const ww = pen2d.measureText(word).width;
+    if (x && x + sp + ww > w) { n++; x = 0; }
+    if (ww > w) { const k = Math.ceil(ww / w); n += k - 1; x = ww - (k - 1) * w; } else x += (x ? sp : 0) + ww;
+  }
+  return n;
+}
+const shiftClass = v => /^0[5-9]:30|^07/.test(v) && v !== '07:00' ? 'a' : /^(1[89]|2\d)/.test(v) ? 'n' : '';
+const label = it => (it.s ? short(it.s) + ' ' : '') + it.t;
+const RING = '<svg viewBox="0 0 28 26" aria-hidden="true"><path d="M21 4.5C13-.5 3 3.500 2.500 12.500S11 25 18.500 22.500 28 9 20 4 8 3 5 7"/></svg>';
+
+const BACK = 1200, HOME = mi(today), FIRST = HOME - BACK;      // 100 years each way
+const flick = $('#flick');
+flick.innerHTML = '<section class="mo"></section>'.repeat(BACK * 2 + 1);
+const pages = flick.children, shown = new Map();
+let at = HOME, ver = 1;
+
+function sizes(pg) {
+  const W = pg.clientWidth, wide = matchMedia('(min-width:900px)').matches;
+  return { W, H: pg.clientHeight - 21 - (wide ? 32 : 0) };
+}
+function paint(i) {
+  const pg = pages[i - FIRST]; if (!pg) return;
+  const y = Math.floor(i / 12), m = i % 12, lead = new Date(y, m, 1, 12).getDay(), len = new Date(y, m + 1, 0, 12).getDate();
+  const rows = Math.max(5, Math.ceil((lead + len) / 7)), { W, H } = sizes(pg), cw = W / 7, ch = H / rows;
+  const fs = Math.round((cw < 72 ? 13 : cw < 115 ? 14.500 : 16) * (cfg.size || 1) * 10) / 10, lh = Math.round(fs * 1.07 + .5), ln = lh + 1;
+  pen2d.font = '500 ' + fs + 'px "Barlow Condensed","Arial Narrow",sans-serif';
+  const zero = plus(key(y, m, 1), -lead), { one, span } = byDay();
+  let h = '<h2>' + MONTHS[m] + ' ' + y + '</h2><div class="dow">' + DAYS.map(d => '<span>' + d.slice(0, 3) + '</span>').join('') + '</div><div class="wks" style="--r:' + rows + '">';
+  for (let r = 0; r < rows; r++) {
+    const a = plus(zero, r * 7), b = plus(a, 6), lanes = [], used = Array(7).fill(0), hid = Array(7).fill(0), most = Math.max(1, Math.min(3, Math.floor((ch - 22 - lh) / ln))); let bars = '';
+    for (const it of span) {
+      if (it.d > b || it.f < a) continue;
+      const c0 = Math.max(0, gap(a, it.d)), c1 = Math.min(6, gap(a, it.f));
+      let L = 0; while (lanes[L] && lanes[L].some(([p, q]) => c0 <= q && c1 >= p)) L++;
+      if (L >= most) { for (let c = c0; c <= c1; c++) hid[c]++; continue; }
+      (lanes[L] ??= []).push([c0, c1]);
+      for (let c = c0; c <= c1; c++) used[c] = Math.max(used[c], L + 1);
+      bars += '<span class="sp' + (it.f <= b ? ' end' : '') + (it.x ? ' x' : '') + '" style="--c:var(--' + it.c + ');left:' + c0 / 7 * 100 + '%;width:' + (c1 - c0 + 1) / 7 * 100 + '%;bottom:' + L * ln + 'px"><em>' + esc(label(it)) + '</em><s></s></span>';
+    }
+    h += '<div class="wk">';
+    for (let c = 0; c < 7; c++) {
+      const d = plus(a, c), list = one[d] || [], sh = shifts[d]?.v || '', out = +d.slice(5, 7) !== m + 1;
+      const room = Math.max(0, Math.floor((ch - 22 - used[c] * ln) / lh)), need = list.map(it => Math.min(9, linesOf(it, cw - 6.500)));
+      let sum = need.reduce((p, q) => p + q, 0), n = list.length;
+      while (sum > room && need.some(q => q > 1)) { const k = need.indexOf(Math.max(...need)); need[k]--; sum--; }
+      if (sum > room || (hid[c] && sum === room)) n = Math.min(n, Math.max(1, room - 1));
+      const left = list.length - n + hid[c], up = left && room < 2;
+      h += '<button class="d' + (out ? ' out' : '') + (c % 6 ? '' : ' we') + (d === today ? ' now' : '') + '" data-d="' + d + '" aria-label="' + nice(d, 1) + (sh ? ', shift ' + sh : '') + (list.length ? ', ' + esc(list.map(label).join(', ')) : '') + '"><span class="tp"><b>' + +d.slice(8) + (d === today ? RING : '') + '</b>' + (up ? '<span class="more">+' + left + '</span>' : '') + (sh && !cfg.hide ? '<i class="' + shiftClass(sh) + '">' + esc(sh) + '</i>' : '') + '</span>';
+      for (let k = 0; k < n; k++) { const it = list[k]; h += '<span class="e' + (it.x ? ' x' : '') + '" style="--c:var(--' + it.c + ');-webkit-line-clamp:' + need[k] + '">' + (it.s ? '<u>' + short(it.s) + '</u> ' : '') + esc(it.t) + '</span>'; }
+      if (left && !up) h += '<span class="more">+' + left + ' more</span>';
+      h += '</button>';
+    }
+    h += bars + '</div>';
+  }
+  h += '<svg class="ink"></svg></div>';
+  pg.style.cssText = '--fs:' + fs + 'px;--lh:' + lh + 'px;--ln:' + ln + 'px';
+  pg.innerHTML = h; pg.dataset.i = i;
+  pg.lastElementChild.lastElementChild.innerHTML = inkPaths(i, cw, ch, lead);
+  shown.set(i, ver);
+}
+function near() {
+  const wide = pages[0].offsetWidth < flick.clientWidth * .7 ? 1 : 0;
+  for (const k of [0, 1, -1, 2, -2]) { const i = at + k; if (shown.get(i) !== ver) paint(i); }
+  if (wide && shown.get(at + 3) !== ver) paint(at + 3);
+  for (const i of shown.keys()) if (Math.abs(i - at) > 7) { pages[i - FIRST].innerHTML = ''; shown.delete(i); }
+}
+function fresh() { table = null; ver++; near(); }
+function head() {
+  const y = Math.floor(at / 12); $('#tm').textContent = MONTHS[at % 12]; $('#ty').textContent = y; $('#title').setAttribute('aria-label', MONTHS[at % 12] + ' ' + y + ', choose a month');
+}
+
+/* ================= flicking ================= */
+const pw = () => pages[0].offsetWidth || 1;
+function jump(i, smooth) {
+  i = Math.max(FIRST, Math.min(FIRST + BACK * 2, i));
+  if (Math.abs(i - at) > 3) smooth = false;
+  if (!smooth) { at = i; head(); near(); flick.scrollLeft = (i - FIRST) * pw(); }
+  else flick.scrollTo({ left: (i - FIRST) * pw(), behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
+}
+let rest = 0;
+flick.addEventListener('scroll', () => {
+  const i = FIRST + Math.round(flick.scrollLeft / pw());
+  if (i !== at) { at = i; head(); near(); }
+  clearTimeout(rest); rest = setTimeout(settled, 260);
+}, { passive: true });
+function settled() { if (link() && !covered(at)) sync(); }
+let lastW = 0, lastH = 0;
+const sized = new ResizeObserver(() => {
+  const w = flick.clientWidth, h = flick.clientHeight; if (!w || (w === lastW && h === lastH)) return;
+  const keep = at; lastW = w; lastH = h; ver++; at = keep; flick.scrollLeft = (keep - FIRST) * pw(); near();
+});
+$('#prev').onclick = () => jump(at - 1, 1);
+$('#next').onclick = () => jump(at + 1, 1);
+$('#title').onclick = () => pickMonth(Math.floor(at / 12));
+addEventListener('keydown', e => {
+  if ($('#sheet').open || /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+  if (e.key === 'ArrowLeft') { e.preventDefault(); jump(at - 1, 1); }
+  else if (e.key === 'ArrowRight') { e.preventDefault(); jump(at + 1, 1); }
+  else if (e.key === 'Escape' && mode) setMode(null);
+  else if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); undo(); }
+});
+function show(d) {
+  jump(mi(d), 1);
+  setTimeout(() => { const c = pages[mi(d) - FIRST].querySelector('[data-d="' + d + '"]'); if (c) { c.classList.remove('flash'); void c.offsetWidth; c.classList.add('flash'); } }, 420);
+}
+
+/* ================= tapping days: open, shifts, copies ================= */
+let mode = null, stamp = null;
+flick.addEventListener('click', e => {
+  const c = e.target.closest('.d'); if (!c || mode === 'draw') return;
+  const d = c.dataset.d;
+  if (mode === 'shift') {
+    const now = shifts[d]?.v || '', next = now === '' ? '07:30' : now === '07:30' ? '19:30' : '';
+    act(() => put('s', d, { v: next, m: Date.now() }));
+  } else if (mode === 'stamp') {
+    const same = (byDay().one[d] || []).find(it => it.t === stamp.t && it.s === stamp.s);
+    act(() => same ? drop(same.id) : add({ ...stamp, d }));
+  } else openDay(d);
+});
+function setMode(m, data) {
+  mode = m; stamp = m === 'stamp' ? data : null;
+  document.body.classList.toggle('drawing', m === 'draw');
+  document.body.classList.toggle('tapping', m === 'shift' || m === 'stamp');
+  for (const id of ['prev', 'title', 'next']) $('#' + id).hidden = m === 'draw' || m === 'stamp' || m === 'shift';
+  $('#hint').hidden = m !== 'shift' && m !== 'stamp'; $('#pens').hidden = m !== 'draw';
+  $('#bar').hidden = !!m; $('#tools').hidden = !m;
+  if (m === 'shift') hint();
+  if (m === 'stamp') hint();
+  if (m === 'draw') drawTools($('#pens'), $('#tools'), () => setMode(null));
+  else if (m) { $('#tools').innerHTML = '<button data-t="undo">Undo</button><button data-t="done" class="go">Done</button>'; }
+}
+function hint() {
+  $('#hint').textContent = mode === 'shift' ? 'Tap a day: once for 07:30, twice for 19:30, again to clear' : mode === 'stamp' ? 'Tap every day that gets “' + label(stamp) + '”' : '';
+}
+$('#tools').addEventListener('click', e => {
+  const t = e.target.closest('[data-t]')?.dataset.t; if (mode === 'draw') return;
+  if (t === 'undo') undo(); if (t === 'done') setMode(null);
+});
+$('#bar').addEventListener('click', e => {
+  const g = e.target.closest('[data-go]')?.dataset.go;
+  if (g === 'today') { today = str(new Date()); jump(mi(today), 1); setTimeout(() => show(today), 30); }
+  if (g === 'shift') setMode('shift');
+  if (g === 'draw') setMode('draw');
+  if (g === 'add') openAdd();
+  if (g === 'more') openMore();
+});
+
+/* ================= sheets ================= */
+const sheet = $('#sheet'), msg = $('#toast');
+let onSheet = null, open = null;
+function present(html, handler, stay) {
+  const y = stay ? sheet.scrollTop : 0;
+  document.body.append(msg); onSheet = handler; sheet.innerHTML = html;
+  if (!sheet.open) sheet.showModal();
+  sheet.scrollTop = y; if (!msg.hidden) sheet.append(msg);
+}
+function closeSheet() { if (sheet.open) sheet.close(); }
+sheet.addEventListener('close', () => { document.body.append(msg); onSheet = null; open = null; sheet.innerHTML = ''; });
+sheet.addEventListener('click', e => {
+  if (e.target === sheet) { const r = sheet.getBoundingClientRect(); if (e.clientY > r.bottom || e.clientY < r.top || e.clientX < r.left || e.clientX > r.right) return closeSheet(); }
+  const b = e.target.closest('[data-do]'); if (!b) return;
+  if (b.dataset.do === 'close') closeSheet(); else onSheet?.(b.dataset.do, b, e);
+});
+const top_ = (h, extra = '') => '<div class="hd"><h2 tabindex="-1" autofocus>' + h + '</h2>' + extra + '<button class="pill" data-do="close">Done</button></div>';
+const penRow = (c, act) => '<div class="pens" role="group" aria-label="Colour">' + PENS.map(p => '<button type="button" data-do="' + act + '" data-c="' + p + '" style="--c:var(--' + p + ')" aria-pressed="' + (p === c) + '" aria-label="' + p + '"></button>').join('') + '</div>';
+const fit = () => document.documentElement.style.setProperty('--vh', (window.visualViewport?.height || innerHeight) + 'px');
+window.visualViewport?.addEventListener('resize', fit); addEventListener('resize', fit); fit();
+
+/* adding, shared by the day sheet and the Add button */
+let draft = { flip: false, plain: false, c: '' };
+const known = t => Object.values(items).filter(it => !it.del && it.t && it.t.toLowerCase() === t.toLowerCase()).sort((a, b) => b.m - a.m)[0];
+function drafted(onDay) {
+  const v = $('#addt').value.trim(); if (!v) return null;
+  let r = read(v, onDay);
+  if (draft.plain) r = { ...r, s: '', z: '', t: (onDay ? v : readDate(v).t.replace(/\s+/g, ' ').trim()) };
+  if (draft.flip && r.s) { const f = t => t && p2((+t.slice(0, 2) + 12) % 24) + t.slice(2); r.s = f(r.s); r.z = f(r.z); }
+  r.c = draft.c || known(r.t)?.c || cfg.pen || 'navy';
+  return r;
+}
+function preview(onDay) {
+  const r = drafted(onDay), box = $('#addp'); if (!r) { box.innerHTML = ''; return; }
+  box.innerHTML = '<div class="pre">' + (onDay ? '' : '<b>' + nice(r.d) + (r.f ? ' to ' + nice(r.f) : '') + '</b>') + (r.s ? '<button type="button" class="tag" data-do="flip" aria-label="Switch AM and PM">' + full(r.s) + (r.z ? ' to ' + full(r.z) : '') + '</button><button type="button" class="tag" data-do="plain">Not a time</button>' : '') + (onDay ? '' : '<span>' + esc(r.t) + '</span>') + '</div>' + penRow(r.c, 'dpen');
+}
+function addForm(ph) { return '<form class="add" id="addf"><input id="addt" enterkeyhint="done" autocomplete="off" autocapitalize="sentences" placeholder="' + ph + '" aria-label="New entry"><button class="pill go">Add</button></form><div id="addp"></div>'; }
+function wireAdd(onDay, after) {
+  draft = { flip: false, plain: false, c: '' };
+  $('#addt').addEventListener('input', () => { if (!$('#addt').value) draft = { flip: false, plain: false, c: '' }; preview(onDay); });
+  $('#addf').addEventListener('submit', e => {
+    e.preventDefault(); const r = drafted(onDay); if (!r || !(r.t || r.s)) return;
+    act(() => add({ t: r.t || 'Busy', d: r.d, f: r.f, s: r.s, z: r.z, c: r.c }));
+    cfg.pen = r.c; save('cfg', cfg); after(r);
+  });
+}
+function addAct(a, b, onDay) {
+  if (a === 'flip') draft.flip = !draft.flip; else if (a === 'plain') draft.plain = true; else if (a === 'dpen') draft.c = b.dataset.c; else return false;
+  preview(onDay); return true;
+}
+
+function openAdd() {
+  present(top_('Add') + '<div class="in">' + addForm('Dentist January 14 at 10:30') + '<p class="sm">Type it or say it, with the day in it.</p></div>', (a, b) => addAct(a, b, ''));
+  wireAdd('', r => { closeSheet(); show(r.d); });
+  $('#addt').focus();
+}
+
+/* one day */
+function openDay(d, keep) {
+  const one = byDay().one[d] || [], list = [...byDay().span.filter(it => it.d <= d && it.f >= d), ...one], sh = shifts[d]?.v || '';
+  const often = {}; for (const it of Object.values(items)) if (!it.del && it.t && !isSpan(it) && it.t.length < 22 && Math.abs(gap(it.d, d)) < 120) (often[it.t + '|' + it.s] ??= { n: 0, it }).n++;
+  const chips = Object.values(often).filter(o => o.n > 1 && !one.some(x => x.t === o.it.t)).sort((a, b) => b.n - a.n).slice(0, 5);
+  present(top_(DAYS[day(d).getDay()] + ', ' + MONTHS[+d.slice(5, 7) - 1].slice(0, 3) + ' ' + +d.slice(8), '<button class="pill" data-do="write"><svg class="i" viewBox="0 0 24 24"><path d="M4 20l1.2-4.6L16.6 4a2 2 0 0 1 2.9 0l.5.5a2 2 0 0 1 0 2.9L8.6 18.8z"/></svg>Write</button>') + '<div class="in">' + addForm('Add, such as 1100 ferry') +
+    (chips.length ? '<div class="chips">' + chips.map((o, i) => '<button data-do="chip" data-id="' + o.it.id + '" style="--c:var(--' + o.it.c + ')">' + esc(label(o.it)) + '</button>').join('') + '</div>' : '') +
+    '<div id="list">' + list.map(it => row(it)).join('') + '</div>' +
+    '<div class="row"><span>' + esc(cfg.who ? cfg.who + '’s shift' : 'Shift') + '</span><div class="seg">' + [['', 'Off', ''], ['07:30', '07:30', 'a'], ['19:30', '19:30', 'n']].map(([v, t, k]) => '<button data-do="shift" data-v="' + v + '" class="' + k + '" aria-pressed="' + (sh === v) + '">' + t + '</button>').join('') + '<button data-do="oshift" aria-pressed="' + (!!sh && sh !== '07:30' && sh !== '19:30') + '">' + (sh && sh !== '07:30' && sh !== '19:30' ? esc(sh) : 'Other') + '</button></div></div><div id="osh" hidden class="add"><input id="oshv" placeholder="07:00" aria-label="Other shift time"><button class="pill go" data-do="setosh">Set</button></div></div>',
+    (a, b) => dayAct(d, a, b), keep);
+  wireAdd(d, () => { openDay(d, 1); $('#addt').focus(); });
+  if (keep && open && items[open] && !items[open].del) expand(open); else open = null;
+  if (!keep && !list.length) $('#addt').focus();
+}
+function row(it) {
+  const when = it.s ? full(it.s) + (it.z && !isSpan(it) ? ' to ' + full(it.z) : '') : '';
+  return '<button class="it' + (it.x ? ' x' : '') + '" data-do="open" data-id="' + esc(it.id) + '" style="--c:var(--' + it.c + ')"><span style="flex:1">' + esc(it.t) + (it.l ? '<small>' + esc(it.l) + '</small>' : '') + (isSpan(it) ? '<small>' + nice(it.d) + ' to ' + nice(it.f) + '</small>' : '') + '</span>' + (when ? '<time>' + when + '</time>' : '') + '</button>';
+}
+function expand(id) {
+  const it = items[id], el = sheet.querySelector('[data-do=open][data-id="' + CSS.escape(id) + '"]'); if (!it || !el) return;
+  sheet.querySelector('.ed')?.remove(); open = id;
+  const ed = document.createElement('div'); ed.className = 'ed';
+  ed.innerHTML = '<input id="ed-t" value="' + esc(it.t) + '" aria-label="Entry"><div class="g2"><label>Day<input type="date" id="ed-d" value="' + it.d + '"></label><label>Until (for an arrow)<input type="date" id="ed-f" value="' + (it.f || '') + '" min="' + it.d + '"></label><label>From<input type="time" id="ed-s" value="' + it.s + '"></label><label>To<input type="time" id="ed-z" value="' + it.z + '"></label></div>' + penRow(it.c, 'pen') +
+    '<div class="acts"><button class="pill" data-do="cross" aria-pressed="' + !!it.x + '">Cross out</button><button class="pill" data-do="copy">Copy to other days</button><button class="pill" data-do="only" aria-pressed="' + !!it.p + '">Only in this app</button><button class="pill" data-do="del">Delete</button></div>' + (it.r ? '<p class="sm" style="margin:0">Repeats in Google. Changes here are for this day only.</p>' : '') + (it.err ? '<p class="sm" style="margin:0">Google said: ' + esc(it.err) + '</p>' : '');
+  el.after(ed);
+  ed.addEventListener('change', e => {
+    const v = e.target.value.trim(), k = e.target.id.slice(3), cur = items[id]; if (!cur) return;
+    if (k === 't') { if (v && v !== cur.t) act(() => edit(id, { t: v })); }
+    else if (k === 'd') { if (v) act(() => edit(id, { d: v, f: cur.f ? plus(v, gap(cur.d, cur.f)) : '' })); }
+    else if (k === 'f') act(() => edit(id, { f: v > cur.d ? v : '' }));
+    else act(() => edit(id, k === 's' && !v ? { s: '', z: '' } : { [k]: v }));
+    if (k === 'd' && v) { closeSheet(); show(v); }
+  });
+}
+function dayAct(d, a, b) {
+  if (addAct(a, b, d)) return;
+  const id = open;
+  if (a === 'open') { if (open === b.dataset.id) { sheet.querySelector('.ed')?.remove(); open = null; } else expand(b.dataset.id); return; }
+  if (a === 'write') { closeSheet(); return openPad(d); }
+  if (a === 'chip') { const it = items[b.dataset.id]; act(() => add({ t: it.t, s: it.s, z: it.z, c: it.c, d })); return openDay(d, 1); }
+  if (a === 'shift') { act(() => put('s', d, { v: b.dataset.v, m: Date.now() })); return openDay(d, 1); }
+  if (a === 'oshift') { $('#osh').hidden = false; $('#oshv').focus(); return; }
+  if (a === 'setosh') { const v = $('#oshv').value.trim().slice(0, 7); if (v) act(() => put('s', d, { v, m: Date.now() })); return openDay(d, 1); }
+  if (!id || !items[id]) return;
+  const it = items[id];
+  if (a === 'pen') { act(() => edit(id, { c: b.dataset.c })); return openDay(d, 1); }
+  if (a === 'cross') { act(() => edit(id, { x: it.x ? 0 : 1 })); return openDay(d, 1); }
+  if (a === 'copy') { closeSheet(); return setMode('stamp', { t: it.t, s: it.s, z: it.z, c: it.c, ...(it.p ? { p: 1 } : {}) }); }
+  if (a === 'only') { act(() => { const { t, d: dd, f, s, z, c, x, l } = it; drop(id); open = add({ t, d: dd, f, s, z, c, x, ...(l ? { l } : {}), ...(it.p ? {} : { p: 1, n: undefined }) }); }); return openDay(d, 1); }
+  if (a === 'del') { act(() => drop(id)); open = null; openDay(d, 1); toast('Deleted', 'Undo', () => { undo(); if (sheet.open) openDay(d, 1); }); }
+}
+
+/* month chooser */
+function pickMonth(y) {
+  const cur = at, now = mi(today);
+  present(top_('Go to') + '<div class="in"><div class="yr"><button data-do="y" data-y="' + (y - 1) + '" aria-label="Year before"><svg class="i" viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8"/></svg></button><b>' + y + '</b><button data-do="y" data-y="' + (y + 1) + '" aria-label="Year after"><svg class="i" viewBox="0 0 24 24"><path d="M9 4l8 8-8 8"/></svg></button></div><div class="m12">' + MONTHS.map((m, i) => '<button data-do="m" data-i="' + (y * 12 + i) + '" class="' + (y * 12 + i === cur ? 'cur ' : '') + (y * 12 + i === now ? 'now' : '') + '">' + m.slice(0, 3) + '</button>').join('') + '</div></div>', (a, b) => {
+    if (a === 'y') pickMonth(+b.dataset.y);
+    if (a === 'm') { closeSheet(); jump(+b.dataset.i); }
+  });
+}
+
+/* more */
+function openMore() {
+  const st = !link() ? 'Not connected' : cfg.bad ? 'Waiting: ' + cfg.bad : cfg.last ? 'Up to date ' + new Date(cfg.last).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : 'Connected';
+  present(top_('Henever') + '<div class="in menu"><div class="add" style="margin-bottom:10px"><input id="find" type="search" placeholder="Find an entry" autocomplete="off" aria-label="Find an entry"></div><div id="found"></div>' +
+    '<button class="li" data-do="undo"><span>Undo last change</span></button>' +
+    '<button class="li" data-do="google"><span>Google calendar</span><small>' + esc(st) + '</small></button>' +
+    '<button class="li" data-do="size"><span>Text size</span><small>' + ({ .9: 'Small', 1: 'Medium', 1.15: 'Large' }[cfg.size || 1]) + '</small></button>' +
+    '<button class="li" data-do="hide"><span>Show shifts</span><small>' + (cfg.hide ? 'Off' : 'On') + '</small></button>' +
+    '<button class="li" data-do="who"><span>Whose shifts</span><small>' + esc(cfg.who || 'No name') + '</small></button>' +
+    (!PREVIEW && IOS && !alone() ? '<button class="li" data-do="home"><span>Put Henever on your Home Screen</span></button>' : '') +
+    (install ? '<button class="li" data-do="install"><span>Install Henever on this device</span></button>' : '') +
+    '<button class="li" data-do="back"><span>Backup</span></button><p class="sm" style="margin-top:12px">Version ' + VERSION + (PREVIEW ? ', preview' : '') + '</p></div>', moreAct);
+  $('#find').addEventListener('input', e => {
+    const q = e.target.value.trim().toLowerCase();
+    const hit = q.length < 2 ? [] : Object.values(items).filter(it => !it.del && it.t.toLowerCase().includes(q)).sort((a, b) => Math.abs(gap(a.d, today)) - Math.abs(gap(b.d, today))).slice(0, 12).sort((a, b) => a.d < b.d ? -1 : 1);
+    $('#found').innerHTML = hit.map(it => '<button class="it" data-do="hit" data-d="' + it.d + '" style="--c:var(--' + it.c + ')"><span style="flex:1">' + esc(it.t) + '</span><time>' + nice(it.d) + ', ' + it.d.slice(0, 4) + '</time></button>').join('') || (q.length > 1 ? '<p class="sm">Nothing found</p>' : '');
+  });
+}
+function moreAct(a, b) {
+  if (a === 'hit') { closeSheet(); show(b.dataset.d); }
+  if (a === 'undo') { closeSheet(); undo(); }
+  if (a === 'google') openGoogle();
+  if (a === 'size') { cfg.size = { .9: 1, 1: 1.15, 1.15: .9 }[cfg.size || 1]; save('cfg', cfg); fresh(); openMore(); }
+  if (a === 'hide') { cfg.hide = !cfg.hide; save('cfg', cfg); fresh(); openMore(); }
+  if (a === 'who') { present(top_('Whose shifts') + '<div class="in"><div class="add"><input id="who" value="' + esc(cfg.who || '') + '" placeholder="First name" aria-label="First name"><button class="pill go" data-do="setwho">Save</button></div></div>', x => { if (x === 'setwho') { cfg.who = $('#who').value.trim().slice(0, 20); save('cfg', cfg); openMore(); } }); }
+  if (a === 'home') openHome();
+  if (a === 'install') { closeSheet(); install?.prompt(); install = null; }
+  if (a === 'back') openBackup();
+}
+function openHome(joined) {
+  present(top_('Home Screen') + '<div class="in">' + (joined ? '<p>Connected. Now give Henever its own icon.</p>' : '') + '<ol><li>Tap the Share button, the square with an arrow pointing up. If you don’t see it, tap the small button in the address bar first, then Share.</li><li>Scroll down and tap Add to Home Screen.</li><li>Leave Open as Web App on, and tap Add.</li><li>From now on, open Henever from its icon.</li></ol></div>', () => { });
+}
+function bring(text) { try { restore(JSON.parse(text)); closeSheet(); toast('Backup brought back'); } catch { toast('That does not look like a Henever backup.'); } }
+function openBackup() {
+  present(top_('Backup') + '<div class="in"><p>A backup holds every entry, shift and drawing on this device.</p><div class="acts"><button class="pill go" data-do="copyb">Copy backup</button>' + (PREVIEW ? '' : '<button class="pill" data-do="fileb">Save as a file</button>') + '</div><p style="margin-top:16px">To bring one back, choose its file, or paste it below.</p><div class="acts"><label class="pill pick">Choose a file<input id="bf" type="file" accept=".json,.txt,application/json,text/plain" aria-label="Choose a backup file"></label></div><textarea id="bk" aria-label="Paste a backup"></textarea><div class="acts" style="margin-top:8px"><button class="pill" data-do="restore">Bring it back</button></div></div>', async a => {
+    if (a === 'copyb') { try { await navigator.clipboard.writeText(backup()); toast('Backup copied. Paste it into a note or an email to yourself.'); } catch { $('#bk').value = backup(); $('#bk').select(); toast('Select all and copy the text in the box.'); } }
+    if (a === 'fileb') {
+      const f = new File([backup()], 'Henever backup ' + today + '.json', { type: 'application/json' });
+      try { if (navigator.canShare?.({ files: [f] }) && matchMedia('(pointer:coarse)').matches) await navigator.share({ files: [f] }); else { const u = URL.createObjectURL(f), l = Object.assign(document.createElement('a'), { href: u, download: f.name }); l.click(); setTimeout(() => URL.revokeObjectURL(u), 5e3); } } catch { }
+    }
+    if (a === 'restore') bring($('#bk').value);
+  });
+  $('#bf').addEventListener('change', async e => { const f = e.target.files[0]; if (f) bring(await f.text()); });
+}
+function allInk() { const o = {}; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('hv.ink.')) o[k.slice(7)] = load('ink.' + k.slice(7), {}); } } catch { } return Object.assign(o, inkBox); }
+function backup() { return JSON.stringify({ henever: 1, items, shifts, ink: allInk(), who: cfg.who || '' }); }
+function restore(b) {
+  if (b.henever !== 1 || !b.items) throw 0;
+  act(() => {
+    for (const it of Object.values(b.items)) { if (typeof it?.id !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(it.d)) continue; const o = items[it.id]; if (!o || (it.m || 0) > (o.m || 0)) put('i', it.id, clean(it)); }
+    for (const d in b.shifts) if (!shifts[d] || (b.shifts[d].m || 0) > (shifts[d].m || 0)) put('s', d, { v: String(b.shifts[d].v || ''), m: +b.shifts[d].m || 0 });
+    for (const mo in b.ink) for (const id in b.ink[mo]) { const o = inkOf(mo)[id]; if (/^\d{4}-\d\d\//.test(id) && (!o || (b.ink[mo][id].m || 0) > (o.m || 0))) put('k', id, b.ink[mo][id]); }
+  });
+  if (b.who && !cfg.who) { cfg.who = String(b.who).slice(0, 20); save('cfg', cfg); }
+}
+const clean = it => ({ ...it, t: String(it.t ?? ''), c: PENS.includes(it.c) ? it.c : 'navy', s: /^\d\d:\d\d$/.test(it.s) ? it.s : '', z: /^\d\d:\d\d$/.test(it.z) ? it.z : '', f: /^\d{4}-\d\d-\d\d$/.test(it.f) ? it.f : '' });
+
+/* ================= finger writing =================
+   A stroke belongs to the month (arrows, crossing out) or to one day (small notes written big on the pad).
+   Points are kept in day-widths, so they land on the same spot whatever the screen size. */
+const inkTool = { t: 'pen', c: 'navy' };
+const enc = pts => { let x = 0, y = 0; return pts.map(([a, b]) => { a = Math.round(a * 1000); b = Math.round(b * 1000); const r = (a - x) + ',' + (b - y); x = a; y = b; return r; }).join(' '); };
+const dec = p => { let x = 0, y = 0; return String(p).split(' ').map(q => { const [a, b] = q.split(','); return [(x += +a || 0) / 1000, (y += +b || 0) / 1000]; }); };
+const r1 = n => Math.round(n * 10) / 10;
+function curve(q) {
+  if (q.length === 1) q = [q[0], [q[0][0] + .1, q[0][1]]];
+  let s = 'M' + r1(q[0][0]) + ' ' + r1(q[0][1]);
+  for (let i = 1; i < q.length - 1; i++) s += 'Q' + r1(q[i][0]) + ' ' + r1(q[i][1]) + ' ' + r1((q[i][0] + q[i + 1][0]) / 2) + ' ' + r1((q[i][1] + q[i + 1][1]) / 2);
+  const e = q[q.length - 1]; return s + 'L' + r1(e[0]) + ' ' + r1(e[1]);
+}
+function thin(q, tol) {                       // drop points that a straight line already covers
+  if (q.length < 3) return q;
+  let far = 0, k = 0; const [a, b] = [q[0], q[q.length - 1]], dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1e-9;
+  for (let i = 1; i < q.length - 1; i++) { const d = L < 1e-6 ? Math.hypot(q[i][0] - a[0], q[i][1] - a[1]) : Math.abs(dy * (q[i][0] - a[0]) - dx * (q[i][1] - a[1])) / L; if (d > far) { far = d; k = i; } }
+  return far <= tol ? [a, b] : [...thin(q.slice(0, k + 1), tol), ...thin(q.slice(k), tol).slice(1)];
+}
+const unit = (cw, ch) => Math.min(cw, ch * .55);
+const thick = k => k.a ? .3 : .036;
+const hue = (c, a) => 'var(--' + (a && c === 'orange' ? 'mark' : PENS.includes(c) ? c : 'navy') + ')';
+function place(k, cw, ch, lead) {             // stroke -> points on the month page
+  const q = dec(k.p); if (!k.d) return q.map(([x, y]) => [x * cw, y * ch]);
+  const n = lead + (+k.d.slice(8)) - 1, u = unit(cw, ch); return q.map(([x, y]) => [(n % 7) * cw + x * u, Math.floor(n / 7) * ch + y * u]);
+}
+function inkPaths(i, cw, ch, lead) {
+  const o = inkOf(mk(i)); let h = '';
+  for (const id in o) { const k = o[id]; if (k.x || !k.p) continue; h += '<path data-id="' + esc(id) + '" class="' + (k.a ? 'mk' : '') + '" stroke="' + hue(k.c, k.a) + '" stroke-width="' + r1(thick(k) * unit(cw, ch)) + '" d="' + curve(place(k, cw, ch, lead)) + '"/>'; }
+  return h;
+}
+function drawTools(pens, tools, done) {
+  const go = () => {
+    pens.innerHTML = PENS.map(p => '<button data-c="' + p + '" style="--c:var(--' + (p === 'orange' ? 'mark' : p) + ')" aria-pressed="' + (p === inkTool.c) + '" aria-label="' + p + '"></button>').join('');
+    tools.innerHTML = [['pen', 'Pen'], ['marker', 'Marker'], ['rub', 'Erase']].map(([t, n]) => '<button data-t="' + t + '" aria-pressed="' + (inkTool.t === t) + '">' + n + '</button>').join('') + '<button data-t="undo">Undo</button><button data-t="done" class="go">Done</button>';
+  };
+  pens.onclick = e => { const c = e.target.closest('[data-c]')?.dataset.c; if (c) { inkTool.c = c; if (inkTool.t === 'rub') inkTool.t = 'pen'; go(); } };
+  tools.onclick = e => { const t = e.target.closest('[data-t]')?.dataset.t; if (!t) return; if (t === 'undo') undo(); else if (t === 'done') { pens.onclick = tools.onclick = null; done(); } else { inkTool.t = t; go(); } };
+  go();
+}
+/* follow one finger on an svg; ends with the finished stroke in svg pixels */
+function follow(svg, e, width, finish) {
+  e.preventDefault(); const box = svg.getBoundingClientRect(), pts = [], id = e.pointerId, rub = inkTool.t === 'rub';
+  try { svg.setPointerCapture(id); } catch { }
+  const pt = v => [v.clientX - box.left, v.clientY - box.top], gone = new Set();
+  let line = null;
+  if (!rub) { line = document.createElementNS('http://www.w3.org/2000/svg', 'path'); if (inkTool.t === 'marker') line.setAttribute('class', 'mk'); line.setAttribute('stroke', hue(inkTool.c, inkTool.t === 'marker')); line.setAttribute('stroke-width', width); svg.append(line); }
+  const step = v => {
+    if (v.pointerId !== id) return;
+    for (const c of v.getCoalescedEvents?.().length ? v.getCoalescedEvents() : [v]) { const p = pt(c), q = pts[pts.length - 1]; if (!q || Math.hypot(p[0] - q[0], p[1] - q[1]) > 1) pts.push(p); }
+    if (rub) { const p = pts[pts.length - 1]; for (const el of svg.querySelectorAll('path[data-id]')) if (!gone.has(el.dataset.id) && touches(el, p)) { gone.add(el.dataset.id); el.style.opacity = .15; } }
+    else line.setAttribute('d', curve(pts));
+  };
+  const end = v => {
+    if (v.pointerId !== id) return;
+    svg.removeEventListener('pointermove', step); svg.removeEventListener('pointerup', end); svg.removeEventListener('pointercancel', end);
+    line?.remove(); if (rub) { if (gone.size) act(() => gone.forEach(g => put('k', g, { x: 1, m: Date.now() }))); finish(null); } else if (pts.length) finish(thin(pts, .5));
+  };
+  svg.addEventListener('pointermove', step); svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', end); step(e);
+}
+function touches(el, p) {
+  const L = el.getTotalLength(), r = Math.max(12, +el.getAttribute('stroke-width') / 2 + 5);
+  for (let s = 0; s <= L; s += 5) { const q = el.getPointAtLength(s); if (Math.hypot(q.x - p[0], q.y - p[1]) < r) return true; }
+  return false;
+}
+let writing = false;
+flick.addEventListener('pointerdown', e => {
+  if (mode !== 'draw' || writing) return; const svg = e.target.closest('.ink'); if (!svg) return;
+  const pg = svg.closest('.mo'), i = +pg.dataset.i, rows = +svg.parentNode.style.getPropertyValue('--r'), { W, H } = sizes(pg), cw = W / 7, ch = H / rows, a = inkTool.t === 'marker';
+  writing = true;
+  follow(svg, e, thick({ a }) * unit(cw, ch), q => { writing = false; if (q) act(() => put('k', mk(i) + '/' + newId().slice(1, 9), { c: inkTool.c, ...(a ? { a: 1 } : {}), p: enc(q.map(([x, y]) => [x / cw, y / ch])), m: Date.now() })); });
+});
+
+/* writing big on one day */
+function openPad(d) {
+  const i = mi(d); if (at !== i) jump(i); paint(i);
+  const pg = pages[i - FIRST], cell = pg.querySelector('[data-d="' + d + '"]'), rows = +pg.querySelector('.wks').style.getPropertyValue('--r'), { W, H } = sizes(pg), cw = W / 7, ch = H / rows, u = unit(cw, ch), mo = mk(i);
+  const pad = $('#pad'); pad.hidden = false;
+  pad.innerHTML = '<div class="hd"><h2>' + nice(d, 1) + '</h2></div><div id="padbox"><div id="padcell"><svg class="padsvg"></svg></div></div><div class="pens" id="padpens"></div><div class="tools" id="padtools"></div>';
+  drawTools($('#padpens'), $('#padtools'), () => { padDraw = null; pad.hidden = true; pad.innerHTML = ''; });
+  const box = $('#padbox'), z = Math.min((box.clientWidth - 20) / cw, (box.clientHeight - 12) / ch), pc = $('#padcell'), svg = pc.querySelector('svg');
+  pc.style.width = cw * z + 'px'; pc.style.height = ch * z + 'px';
+  const ghost = cell.cloneNode(true); ghost.disabled = true; ghost.style.cssText = 'width:' + cw + 'px;height:' + ch + 'px;transform:scale(' + z + ');' + pg.style.cssText; pc.prepend(ghost);
+  const put_ = () => { const o = inkOf(mo); svg.innerHTML = Object.keys(o).filter(k => o[k].d === d && !o[k].x).map(k => '<path data-id="' + k + '" class="' + (o[k].a ? 'mk' : '') + '" stroke="' + hue(o[k].c, o[k].a) + '" stroke-width="' + r1(thick(o[k]) * u * z) + '" d="' + curve(dec(o[k].p).map(([x, y]) => [x * u * z, y * u * z])) + '"/>').join(''); };
+  put_(); padDraw = put_; let held = false;
+  svg.onpointerdown = e => {
+    if (held) return; held = true; const a = inkTool.t === 'marker';
+    follow(svg, e, thick({ a }) * u * z, q => { held = false; if (q) act(() => put('k', mo + '/' + newId().slice(1, 9), { d, c: inkTool.c, ...(a ? { a: 1 } : {}), p: enc(q.map(([x, y]) => [x / u / z, y / u / z])), m: Date.now() })); });
+  };
+}
+
+/* ================= the Google link =================
+   The app talks to a small script in your own Google account. Entries go both ways.
+   Shifts, drawings and "Only in this app" entries are backed up there but never reach the calendar. */
+const TO = { blue: '7', navy: '9', purple: '3', green: '10', orange: '6', red: '11', grey: '8' };
+const FROM = { 1: 'purple', 2: 'green', 3: 'purple', 4: 'red', 5: 'orange', 6: 'orange', 7: 'blue', 8: 'grey', 9: 'navy', 10: 'green', 11: 'red' };
+const link = () => !PREVIEW && cfg.url && cfg.key;
+const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+const span_ = () => ({ a: mi(today) - 6, b: mi(today) + 18 });
+const covered = i => { const w = span_(); return i >= w.a && i <= w.b || (cfg.seen || []).includes(i); };
+let busy = false, again = false, timer = 0;
+function soon() { if (!link()) return; dot(); clearTimeout(timer); timer = setTimeout(sync, 1200); }
+function dot() { const s = $('#sync'); s.hidden = !link(); s.className = cfg.bad || busy || Object.keys(dirty).length || Object.values(items).some(waiting) ? 'wait' : ''; }
+const waiting = it => !it.p && (it.n || it.q || it.del);
+function when(it) {
+  if (!it.s) return { day: 1, a: it.d, b: plus(it.f || it.d, 1) };
+  let z = it.z, f = it.f || it.d;
+  if (!z) { const h = +it.s.slice(0, 2) + 1; z = p2(h % 24) + it.s.slice(2); if (h > 23 && f === it.d) f = plus(f, 1); }
+  else if (f === it.d && z <= it.s) f = plus(f, 1);
+  return { a: it.d + 'T' + it.s + ':00', b: f + 'T' + z + ':00' };
+}
+const title = it => (it.x ? '✗ ' : '') + it.t;
+async function sync() {
+  if (!link()) return; if (busy) { again = true; return; }
+  busy = true; clearTimeout(timer); dot();
+  const w = span_(); let a = w.a, b = w.b; if (at < a || at > b) { a = at - 2; b = at + 2; }
+  const sent = {}, ch = [];
+  for (const it of Object.values(items)) {
+    if (!waiting(it)) continue; if (ch.length >= 60) { again = true; break; }
+    sent[it.id] = it.m;
+    if (it.del) { ch.push({ op: 'del', i: it.id }); continue; }
+    const c = { op: 'put', i: it.id, m: it.m }, q = it.n ? 'twc' : it.q;
+    if (it.n) { c.n = 1; if (it.l) c.l = it.l; } else c.e = it.e;
+    if (q.includes('t')) c.t = title(it); if (q.includes('w')) c.w = when(it); if (q.includes('c')) c.c = TO[it.c];
+    ch.push(c);
+  }
+  const pr = {}, seen = {}; for (const mo in dirty) { pr[mo] = docOf(mo); seen[mo] = dirty[mo]; }
+  const from = mk(a) + '-01', to = plus(mk(b + 1) + '-01', -1), stop = new AbortController(), t = setTimeout(() => stop.abort(), 45e3);
+  try {
+    const r = await fetch(cfg.url, { method: 'POST', redirect: 'follow', signal: stop.signal, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ k: cfg.key, v: 1, z: zone(), from: plus(from, -1), to: plus(to, 1), ch, pr, ps: cfg.ps || 0 }) });
+    const j = await r.json(); if (!j.ok) throw Error(j.err || 'no answer');
+    absorb(j, sent, seen, from, to);
+    cfg.last = Date.now(); cfg.bad = ''; cfg.ps = j.now;
+    if (a !== w.a) cfg.seen = [...new Set([...(cfg.seen || []), ...Array.from({ length: b - a - 1 }, (_, k) => a + 1 + k)])].slice(-60);
+  } catch (x) {
+    cfg.bad = !navigator.onLine ? 'offline' : /wrong key/.test(x.message) ? 'the connection code is wrong' : x.name === 'AbortError' ? 'Google took too long' : /busy/.test(x.message) ? 'busy' : /fetch|load failed|network/i.test(x.message) ? 'could not reach Google' : x.message;
+  }
+  clearTimeout(t); busy = false; save('cfg', cfg); dot();
+  if (sheet.open && $('#gstat') && !$('#qr').innerHTML) openGoogle();
+  if (again && !cfg.bad) { again = false; sync(); }
+}
+function absorb(j, sent, seen, from, to) {
+  for (const r of j.res || []) {
+    const it = items[r.i]; if (!it) continue; const same = it.m === sent[r.i];
+    if (r.ok) {
+      if (r.gone) { if (it.del || same) delete items[r.i]; continue; }
+      if (r.kept) { if (same) it.q = ''; continue; }       // Google's version was newer, and comes in the list below
+      it.e = r.e; delete it.n; if (same) it.q = ''; delete it.err;
+    } else if (same) { it.err = r.err; if (!it.n) { it.q = ''; if (it.del) delete it.del; toast('Google did not accept the change to “' + it.t + '”.'); } }
+  }
+  const got = new Set();
+  for (const g of j.ev || []) {
+    got.add(g.i); const it = items[g.i]; if (it && (waiting(it) || it.p)) continue;
+    items[g.i] = fromGoogle(g, it);
+  }
+  for (const it of Object.values(items)) if (!it.p && !waiting(it) && it.d >= from && it.d <= to && !got.has(it.id) && !(it.id in sent)) delete items[it.id];
+  for (const mo in j.pr || {}) takeDoc(mo, j.pr[mo]);
+  for (const mo in seen) if (dirty[mo] === seen[mo]) delete dirty[mo];
+  if (j.warn) toast('Google could not keep the backup of your drawings: ' + j.warn);
+  save('items', items); save('shifts', shifts); save('dirty', dirty); fresh();
+}
+function fromGoogle(g, old) {
+  const x = /^✗\s*/.test(g.t), it = { id: g.i, e: g.e, t: g.t.replace(/^✗\s*/, ''), m: g.u, a: old?.a || 0, h: g.a.slice(0, 7), x: x ? 1 : 0, s: '', z: '', f: '' };
+  it.d = g.a.slice(0, 10); let f = g.b.slice(0, 10);
+  if (g.day) f = plus(f, -1); else { it.s = g.a.slice(11, 16); it.z = g.b.slice(11, 16); if (it.z === '00:00' && f > it.d) { f = plus(f, -1); it.z = '23:59'; } }
+  if (f > it.d) it.f = f;
+  it.c = old && TO[old.c] === (g.c || '') ? old.c : FROM[g.c] || 'navy';
+  if (g.r) it.r = 1; if (g.l) it.l = g.l;
+  return it;
+}
+function docOf(mo) {
+  const s = {}, i = {}; for (const d in shifts) if (d.startsWith(mo)) s[d] = shifts[d];
+  for (const it of Object.values(items)) if (it.p && it.h === mo) i[it.id] = it;
+  return { s, k: inkOf(mo), i };
+}
+function takeDoc(mo, doc) {
+  const newer = (a, b) => !a || (b.m || 0) > (a.m || 0);
+  for (const d in doc.s || {}) if (newer(shifts[d], doc.s[d])) shifts[d] = doc.s[d];
+  const k = inkOf(mo); let n = 0; for (const id in doc.k || {}) if (newer(k[id], doc.k[id])) { k[id] = doc.k[id]; n++; } if (n) save('ink.' + mo, k);
+  for (const id in doc.i || {}) if (newer(items[id], doc.i[id])) items[id] = clean(doc.i[id]);
+}
+
+/* connecting */
+const codeOf = () => cfg.url.replace(/^.*\/s\/([^/]+)\/exec.*$/, '$1') + '.' + cfg.key;
+function takeCode(c) {
+  const m = String(c).trim().replace(/^.*#k=/, '').match(/^([\w-]{20,})\.([\w-]{16,})$/); if (!m) return false;
+  cfg.url = 'https://script.google.com/macros/s/' + m[1] + '/exec'; cfg.key = m[2]; cfg.ps = 0; cfg.seen = []; cfg.bad = ''; cfg.last = 0; save('cfg', cfg);
+  for (const d in shifts) dirty[d.slice(0, 7)] ??= 1; for (const mo in allInk()) dirty[mo] ??= 1; for (const it of Object.values(items)) if (it.p) dirty[it.h] ??= 1; save('dirty', dirty);
+  return sync();
+}
+/* Arriving with a code in the address. An iPhone's Home Screen app starts at the address it was added from and keeps its own storage,
+   so Safari leaves the code there, and the Home Screen app uses it once. */
+let given = '';
+const mark = c => c.slice(0, 9) + c.slice(-4);
+function arrive() {
+  if (PREVIEW || !location.hash.startsWith('#k=')) return;
+  const c = location.hash.slice(3), stay = IOS && !alone(), same = link() && codeOf() === c; given = c;
+  if (!stay) history.replaceState(null, '', location.pathname + location.search);
+  if (same || alone() && cfg.from === mark(c)) { if (stay) openHome(1); return; }
+  cfg.from = mark(c); const going = takeCode(c); if (!going) return toast('That code does not look right.');
+  toast('Connecting to your Google calendar…');
+  going.then(() => { toast(cfg.bad ? 'Not connected yet: ' + cfg.bad + '.' : 'Connected to your Google calendar.'); if (stay && !cfg.bad && !sheet.open) openHome(1); });
+}
+function openGoogle() {
+  if (PREVIEW) return present(top_('Google calendar') + '<div class="in"><p>This is a preview, so it can’t touch your real calendar.</p><p>Once Henever has its own web address, this page connects it. Entries then go both ways. Shifts and drawings stay in the app.</p></div>', () => { });
+  if (link()) {
+    present(top_('Google calendar') + '<div class="in"><p id="gstat">' + (cfg.bad ? 'Not up to date: ' + esc(cfg.bad) + '. Your changes are safe here and go across when it works again.' : cfg.last ? 'Connected. Last checked at ' + new Date(cfg.last).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/\.$/, '') + '.' : 'Connecting…') + '</p><div class="acts"><button class="pill go" data-do="now">Check now</button><button class="pill" data-do="code">Add another device</button><button class="pill" data-do="cut">Disconnect</button></div><div id="qr"></div></div>', async a => {
+      if (a === 'now') { $('#gstat').textContent = 'Checking…'; $('#qr').innerHTML = ''; sync(); }
+      if (a === 'cut') { delete cfg.url; delete cfg.key; save('cfg', cfg); dot(); openGoogle(); toast('Disconnected. Everything stays on this device.'); }
+      if (a === 'code') {
+        const u = location.href.replace(/#.*$/, '') + '#k=' + codeOf();
+        $('#qr').innerHTML = '<p style="margin-top:14px">On an iPhone, open the Camera, point it at this square, and tap the link that appears. This code works like a password, so don’t share it.</p><img class="qr" alt="Connection code"><div class="acts"><button class="pill" data-do="copyc">Copy the code instead</button></div>';
+        try { if (!window.qrcode) await new Promise((y, n) => document.head.append(Object.assign(document.createElement('script'), { src: 'qr.js', onload: y, onerror: n }))); const q = qrcode(0, 'M'); q.addData(u); q.make(); $('.qr').src = q.createDataURL(6, 0); } catch { $('.qr').remove(); }
+      }
+      if (a === 'copyc') { try { await navigator.clipboard.writeText(codeOf()); toast('Code copied'); } catch { toast(codeOf()); } }
+    });
+    return;
+  }
+  present(top_('Google calendar') + '<div class="in">' + (given ? '<div class="acts"><button class="pill go" data-do="again">Connect again</button></div>' : '') + '<p>Already connected on another device? On that one, open More, Google calendar, Add another device. Then point this device’s camera at the square, or copy the code and paste it here.</p><div class="add"><input id="gcode" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Connection code"><button class="pill go" data-do="usecode">Connect</button></div><p style="margin-top:14px">First time? Do this on a computer, signed in to your Google account.</p><ol><li><button class="pill" data-do="copygs">Copy the script</button></li><li>Open <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">script.google.com</a>, delete what is there, and paste.</li><li>Beside Services press +, choose Google Calendar API, then Add.</li><li>Press Save, then Deploy, New deployment. Choose Web app. Execute as: Me. Who has access: Anyone. Press Deploy and allow it.</li><li>Open the Web app address it gives you, and press Connect this device.</li></ol></div>', async a => {
+    if (a === 'copygs') { const s = $('#gs').textContent.replace('__APP__', location.origin + location.pathname).trim() + '\n'; try { await navigator.clipboard.writeText(s); toast('Script copied'); } catch { toast('Copying was blocked by this browser.'); } }
+    if (a === 'usecode') takeCode($('#gcode').value) ? openGoogle() : toast('That code does not look right.');
+    if (a === 'again') { takeCode(given); openGoogle(); }
+  });
+}
+
+/* ================= small messages, start ================= */
+let toastT = 0;
+function toast(t, btn, fn) {
+  const el = msg; el.textContent = t; el.hidden = false; clearTimeout(toastT);
+  if (btn) { const b = document.createElement('button'); b.textContent = btn; b.onclick = () => { el.hidden = true; fn(); }; el.append(b); }
+  (sheet.open ? sheet : document.body).append(el);
+  toastT = setTimeout(() => { el.hidden = true; }, btn ? 7000 : 4200);
+}
+
+head(); sized.observe(flick);
+if (first && cfg.start) { jump(mi(cfg.start + '-01')); toast(cfg.hello || ''); } else { jump(HOME); if (news) toast(news); }
+document.fonts?.ready.then(fresh);
+arrive();
+const wake = () => { const t = str(new Date()); if (t !== today) { today = t; fresh(); } if (link()) sync(); };
+document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
+addEventListener('online', wake); setInterval(() => { if (!document.hidden) wake(); }, 9e4);
+navigator.storage?.persist?.().catch(() => { });
+if (link()) { dot(); sync(); }
+addEventListener('hashchange', arrive);
+if (!PREVIEW && 'serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => { });
+if (PREVIEW) {
+  const hot = window.claude?.hot; hot?.snapshot?.(() => ({ at, v: $('#addt')?.value || '' }));
+  hot?.ready?.(s => { if (s?.at) jump(s.at); if (s?.v) { openAdd(); $('#addt').value = s.v; preview(''); } });
+}
+window.henever = { read, items: () => items, shifts: () => shifts, ink: inkOf, sync, at: () => mk(at), cfg: () => cfg, undo, backup };
+}
+</script>
+</body>
+</html>
