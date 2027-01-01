@@ -1,5 +1,5 @@
 /* Lets Henever open with no signal. Tries for a newer copy first, for up to 1.5 seconds, then uses the saved one. */
-const V = 'henever-1798829489816';
+const V = 'henever-1798830346178';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'qr.js', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));

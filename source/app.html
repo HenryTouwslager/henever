@@ -656,7 +656,7 @@ function openHidden() {
   });
 }
 function openHome(joined) {
-  present(top_('Home Screen') + '<div class="in">' + (joined ? '<p>Connected. Now give Henever its own icon.</p>' : '') + '<ol><li>Tap the Share button, the square with an arrow pointing up. If you don’t see it, tap the small button in the address bar first, then Share.</li><li>Scroll down and tap Add to Home Screen.</li><li>Leave Open as Web App on, and tap Add.</li><li>From now on, open Henever from its icon.</li></ol></div>', () => { });
+  present(top_('Home Screen') + '<div class="in">' + (joined ? '<p>Connected. Now give Henever its own icon.</p>' : '') + '<ol><li>In the address bar, tap the small icon with lines at the left end, then tap Share. If you see a square with an arrow pointing up instead, tap that.</li><li>Scroll down and tap Add to Home Screen.</li><li>Leave Open as Web App on, and tap Add.</li><li>From now on, open Henever from its icon.</li></ol></div>', () => { });
 }
 function bring(text) { try { restore(JSON.parse(text)); closeSheet(); toast('Backup brought back'); } catch { toast('That does not look like a Henever backup.'); } }
 function openBackup() {
